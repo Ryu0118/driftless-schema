@@ -20,6 +20,7 @@ relations: schema/relations.yml
 firestore:
   schema: schema/firestore-schema.yml
   rules: firestore.rules
+  manageRules: true
 
 outputs:
   model: generated/schema.json
@@ -58,6 +59,7 @@ outputs:
 | `firestore.schema` | yes | – | Path to [`firestore-schema.yml`](inputs.md#firestore-schemayml-syntax). |
 | `firestore.rules` | no | none | Path to `firestore.rules`. Enables the [rules consistency check](inputs.md#firestore-rules-consistency-check). |
 | `firestore.allowCatchAll` | no | `false` | Allow a trailing `{x=**}` catch-all match. Such matches are then ignored for coverage and exposure. |
+| `firestore.manageRules` | no | `false` | Keep the [managed regions](managed-rules.md) of `firestore.rules` in sync with the schema. Requires `firestore.rules`; the rules file then counts as an output path. |
 | `outputs` | no | nothing | Which outputs to write. Every output is optional. |
 | `outputs.model` | no | none | Path of the model JSON. |
 | `outputs.swift` | no | `[]` | List of Swift accessor files. |
@@ -85,7 +87,8 @@ outputs:
 | `version` is not 1 | `config-unsupported-version` |
 | A database name is repeated | `config-duplicate-database` |
 | A database has both `migrations` and `drizzle`, or neither | `config-invalid-value`, `config-missing-key` |
-| Two outputs use the same path | `config-duplicate-output-path` |
+| Two outputs use the same path (with `manageRules`, the rules file counts as an output) | `config-duplicate-output-path` |
+| `manageRules: true` without `rules` | `config-invalid-value` |
 | An output lies inside `diagrams.directory` | `config-invalid-value` |
 | An `include` scope is not `firestore` or `sql:<declared database>`, or `firestore` is used without a `firestore` section | `config-invalid-value` |
 | `maxNodesPerPage` is outside `2...40`, or a group name or group database is invalid | `config-invalid-value` |

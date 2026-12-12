@@ -99,7 +99,8 @@ version: 1                            # required; only 1 is supported
 collections:                          # root collections
   users:                              # collection name: [A-Za-z][A-Za-z0-9_-]*
     description: Public profile, one document per account.   # optional; becomes a doc comment
-    access: client                    # required: client (apps read or write it) | server (backend only)
+    access: client                    # required: client (apps read or write it) | server (backend only) |
+                                      #           locked (clients denied; a deny-all match may exist)
     docId:                            # required
       name: userId                    # required; path-builder parameter; must differ from every ancestor's
       description: Authentication uid; equals main.users.id.  # optional; the id convention
@@ -136,6 +137,11 @@ collections:                          # root collections
       likeCount: { type: integer, required: true }
       viewCount: { type: integer, required: true }
       lastCommentAt: { type: timestamp }
+    rules:                            # optional, client only: generates a managed rules region
+      read: public                    # see managed-rules.md
+      create: deny
+      update: { predicate: isAdmin }
+      delete: { predicate: isAdmin }
   moderationQueue:
     description: Reports awaiting review. Never readable by clients.
     access: server
@@ -160,6 +166,7 @@ Problems are reported together, each with its line:
 | Non-boolean `required`, invalid `access`, or malformed YAML | `firestore-invalid-yaml` |
 | `references` / `mirrors` naming something that does not exist | `firestore-unknown-reference`, `firestore-unknown-sql-table` |
 | `version` other than 1 | `firestore-unsupported-version` |
+| A malformed `rules:` block (see [managed rules](managed-rules.md#error-codes)) | `firestore-invalid-rules` |
 
 Field types and `required` are metadata only: they appear in the model JSON and in the diagrams. driftless does not generate DTOs or `Codable` models.
 
@@ -169,8 +176,11 @@ With `firestore.rules` set, driftless reads the `match` tree of your security ru
 
 - **Coverage.** Every `access: client` collection must be matched by at least one `match` path, or the run fails with `rules-client-collection-uncovered`.
 - **Exposure.** A `match` that resolves to an `access: server` collection fails with `rules-server-collection-exposed`. A match on the parent document of a server subcollection is fine.
+- **Locked.** An `access: locked` collection may be matched (typically by a deny-all `allow read, write: if false;`) or not; it is never uncovered or exposed.
 - **Unknown paths.** A literal collection segment that is not in the schema fails with `rules-unknown-path`.
 - **Wildcards.** `{x}` is allowed in document positions only. A collection-group match (`/{path=**}/bookmarks/{id}`) resolves to every collection with that name. A trailing catch-all (`/{document=**}`) fails with `rules-unsupported-wildcard` unless `allowCatchAll: true`.
 
-The example's [`firestore.rules`](../examples/blog/firestore.rules) covers `users`, `users/bookmarks`, and `posts`, and does not mention `moderationQueue`, so it passes.
+The example's [`firestore.rules`](../examples/blog/firestore.rules) covers `users` and `users/bookmarks` by hand and `posts` with a managed region, and does not mention `moderationQueue`, so it passes.
+
+With `firestore.manageRules: true`, driftless also keeps marker-delimited regions of the rules file in sync with `rules:` blocks, and the check runs on the updated file. See [managed rules](managed-rules.md).
 
