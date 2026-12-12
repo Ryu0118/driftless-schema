@@ -1,0 +1,43 @@
+version: 1
+collections:
+  users:
+    description: Public profile, one document per account.
+    access: client
+    docId:
+      name: userId
+      description: Authentication uid; equals main.users.id.
+    mirrors: main.users
+    fields:
+      displayName: { type: string, required: true }
+      avatarUrl: { type: string }
+      settings:
+        type: map
+        fields:
+          theme: { type: string }
+          emailDigest: { type: boolean }
+    collections:
+      bookmarks:
+        description: Posts the user saved for later.
+        access: client
+        docId: { name: bookmarkId }
+        fields:
+          postId: { type: integer, required: true, references: main.posts.id }
+          createdAt: { type: timestamp, required: true }
+  posts:
+    description: Live counters for a post, updated by the server.
+    access: client
+    docId:
+      name: postId
+      description: Decimal string of main.posts.id.
+    fields:
+      likeCount: { type: integer, required: true }
+      viewCount: { type: integer, required: true }
+      lastCommentAt: { type: timestamp }
+  moderationQueue:
+    description: Reports awaiting review. Never readable by clients.
+    access: server
+    docId: { name: reportId, description: Random id. }
+    fields:
+      reporterId: { type: string, required: true, references: "firestore:users" }
+      commentId: { type: integer, references: main.comments.id }
+      reason: { type: string, required: true }
