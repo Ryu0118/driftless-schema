@@ -75,6 +75,7 @@ version: 1                                  # required; only 1 is supported
 databases:                                  # optional; logical SQLite databases
   - name: main                              # [a-z][a-z0-9_]*, unique
     migrations: db/main/migrations          # directory of *.sql files
+    allowDuplicatePrefixes: false           # optional, default false; only with `migrations` (section 4.1)
   - name: analytics
     drizzle:
       export: db/analytics/schema.sql       # committed `drizzle-kit export` output (consumed)
@@ -112,6 +113,7 @@ Validation rules:
 - Database names must be unique.
 - Output paths must be pairwise distinct, and none may lie inside `diagrams.directory`.
 - An `include` scope must name `firestore` (which requires a `firestore` section) or `sql:<existing database>`.
+- `allowDuplicatePrefixes` must be a boolean (`true` / `false`) and is only valid on a database that uses `migrations`; on a `drizzle` database it fails with `config-invalid-value`.
 - A group must name an existing database. Its tables are checked after derivation (`diagram-group-unknown-table`). A table may appear in at most one group (`diagram-group-overlap`).
 
 ## 4. Inputs
@@ -121,7 +123,7 @@ Validation rules:
 1. **Collect.** Take the files in the directory that end in `.sql`. Hidden files are ignored and there is no recursion.
 2. **Order.** Sort by Unicode scalar order of the file name.
    - The *numeric prefix* is the leading run of ASCII digits.
-   - Two equal numeric prefixes fail with `migration-duplicate-prefix`.
+   - Two equal numeric prefixes fail with `migration-duplicate-prefix`, unless the database sets `allowDuplicatePrefixes: true`. Then files that share a numeric prefix are accepted and applied in Unicode scalar order of the whole file name, which is the order Cloudflare D1 tooling applies them in (`0013_b.sql` before `0013_c.sql`, and `001_a.sql` before `1_b.sql`). The option exists for migration sets that already shipped with colliding prefixes and cannot be renamed. Two files with the identical name still fail with `migration-duplicate-prefix`, and the `migration-order-ambiguous` checks below still apply.
    - If byte order disagrees with numeric order (`9_a.sql` vs `10_b.sql`), or prefixed and unprefixed files are mixed, the run fails with `migration-order-ambiguous`.
    - A directory with no `.sql` files fails with `migration-directory-empty`.
 3. **Preprocess.** Strip a leading BOM. Delete every `--> statement-breakpoint` marker through the end of its line.
