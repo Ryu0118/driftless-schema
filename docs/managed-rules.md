@@ -166,6 +166,20 @@ collection-group match counts; a catch-all does not), `generate` appends a regio
 
 Hand-edits inside a region, a missing region, or a stale region are drift (exit 1 from `check`).
 
+Details:
+
+- Marker, orphaned, and misplaced errors carry the marker's line; `rules-unknown-predicate` names the
+  collection and the predicate (one error per collection and name). Trailing whitespace after a marker
+  path is ignored; any other deviation from the marker grammar is malformed.
+- `predicate` may omit `args` or give `args: []`. A rule mapping with two keys, or with a key other
+  than `owner` / `predicate`, is `firestore-invalid-rules`; `validate: yes` is rejected like any other
+  non-boolean.
+- Function names inside comments and strings are not declarations. A function declared inside a
+  hand-written `match` counts.
+- If no ancestor `match` qualifies, a region is appended before the documents root's closing line even
+  when that line holds more than `}`.
+- A missing rules file is an environment error (`file-read-failed`, exit 4), not drift.
+
 ## Worked example
 
 Schema (abridged): `users` (client, docId `userId`, no `rules:`), `users/notes` and `posts` as in the
