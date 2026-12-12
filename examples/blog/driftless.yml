@@ -1,0 +1,30 @@
+version: 1
+
+databases:
+  - name: main
+    migrations: db/main/migrations
+
+relations: schema/relations.yml
+
+firestore:
+  schema: schema/firestore-schema.yml
+  rules: firestore.rules
+
+outputs:
+  model: generated/schema.json
+  swift:
+    - path: generated/swift/Schema.generated.swift
+      namespace: Schema
+      access: public
+      include: [firestore, "sql:main"]
+  typescript:
+    - path: generated/ts/schema.generated.ts
+      namespace: schema
+      include: [firestore, "sql:main"]
+  diagrams:
+    directory: generated/diagrams
+    title: Blog schema
+    maxNodesPerPage: 4
+    groups:
+      main:
+        content: [posts, comments, published_posts]
