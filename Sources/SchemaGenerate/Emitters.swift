@@ -7,25 +7,141 @@ public enum IdentifierNaming {
     /// Examples: `user_id` -> `["user", "id"]`, `displayName` -> `["display", "name"]`,
     /// `HTTPHeaders` -> `["http", "headers"]`, `v2Items` -> `["v2", "items"]`.
     public static func words(_ raw: String) -> [String] {
-        fatalError("unimplemented")
+        var result: [String] = []
+        for chunk in raw.split(whereSeparator: { separators.contains($0) }) {
+            let characters = Array(chunk)
+            var current = ""
+            for index in characters.indices {
+                let character = characters[index]
+                if index > 0, character.isUppercase {
+                    let previous = characters[index - 1]
+                    let next = index + 1 < characters.count ? characters[index + 1] : nil
+                    let caseBoundary = previous.isLowercase || previous.isNumber
+                    let acronymEnd = previous.isUppercase && (next?.isLowercase ?? false)
+                    if caseBoundary || acronymEnd, !current.isEmpty {
+                        result.append(current.lowercased())
+                        current = ""
+                    }
+                }
+                current.append(character)
+            }
+            if !current.isEmpty {
+                result.append(current.lowercased())
+            }
+        }
+        return result
     }
 
     /// UpperCamelCase type name, e.g. `post_tags` -> `PostTags`. A leading digit gets an `_` prefix.
     /// `Type`, `Self`, `Any`, and `Protocol` are rejected by the emitters (`.identifierInvalid`).
     public static func swiftTypeName(_ raw: String) -> String {
-        fatalError("unimplemented")
+        prefixLeadingDigit(words(raw).map(capitalized).joined())
     }
 
     /// lowerCamelCase member name, back-quoted when it is a Swift keyword (`default` -> `` `default` ``).
     public static func swiftMemberName(_ raw: String) -> String {
-        fatalError("unimplemented")
+        let name = lowerCamel(raw)
+        return swiftKeywords.contains(name) ? "`\(name)`" : name
     }
 
     /// lowerCamelCase TypeScript property key; quoted (`"..."`) when not a valid identifier,
     /// and always quoted for `constructor` and `__proto__`. Other reserved words are valid
     /// property keys in TS and are not quoted.
     public static func typeScriptPropertyKey(_ raw: String) -> String {
-        fatalError("unimplemented")
+        let name = lowerCamel(raw)
+        if name == "constructor" || name == "__proto__" || !isTypeScriptIdentifier(name) {
+            return jsonString(name)
+        }
+        return name
+    }
+
+    // MARK: Helpers shared with the emitters
+
+    private static let separators: Set<Character> = ["_", "-", ".", " "]
+
+    /// lowerCamelCase without keyword quoting; `""` when `raw` has no words.
+    static func lowerCamel(_ raw: String) -> String {
+        let parts = words(raw)
+        guard let first = parts.first else {
+            return ""
+        }
+        return prefixLeadingDigit(first + parts.dropFirst().map(capitalized).joined())
+    }
+
+    private static func capitalized(_ word: String) -> String {
+        guard let first = word.first else {
+            return word
+        }
+        return first.uppercased() + word.dropFirst()
+    }
+
+    private static func prefixLeadingDigit(_ name: String) -> String {
+        guard let first = name.first, first.isNumber else {
+            return name
+        }
+        return "_" + name
+    }
+
+    /// Swift keywords that are back-quoted when used as member names.
+    static let swiftKeywords: Set<String> = [
+        "associatedtype", "borrowing", "class", "consuming", "deinit", "enum", "extension", "fileprivate",
+        "func", "import", "init", "inout", "internal", "let", "nonisolated", "open", "operator", "private",
+        "precedencegroup", "protocol", "public", "rethrows", "static", "struct", "subscript", "typealias",
+        "var", "break", "case", "catch", "continue", "default", "defer", "do", "else", "fallthrough", "for",
+        "guard", "if", "in", "repeat", "return", "throw", "switch", "where", "while", "Any", "as", "await",
+        "false", "is", "nil", "self", "Self", "super", "throws", "true", "try",
+    ]
+
+    /// Type names the Swift emitter rejects.
+    static let reservedSwiftTypeNames: Set<String> = ["Type", "Self", "Any", "Protocol"]
+
+    /// JavaScript / TypeScript reserved words that cannot be used as binding names.
+    static let typeScriptReservedWords: Set<String> = [
+        "await", "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete",
+        "do", "else", "enum", "export", "extends", "false", "finally", "for", "function", "if", "implements",
+        "import", "in", "instanceof", "interface", "let", "new", "null", "package", "private", "protected",
+        "public", "return", "static", "super", "switch", "this", "throw", "true", "try", "typeof", "var",
+        "void", "while", "with", "yield",
+    ]
+
+    /// Whether `name` is a plain Swift identifier (without back-quotes).
+    static func isSwiftIdentifier(_ name: String) -> Bool {
+        guard let first = name.first, first.isLetter || first == "_" else {
+            return false
+        }
+        return name.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }
+    }
+
+    /// Whether `name` is a TypeScript identifier name.
+    static func isTypeScriptIdentifier(_ name: String) -> Bool {
+        guard let first = name.first, first.isLetter || first == "_" || first == "$" else {
+            return false
+        }
+        return name.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "$" }
+    }
+
+    /// A JSON string literal: escapes `"`, `\`, and U+0000-U+001F only.
+    static func jsonString(_ text: String) -> String {
+        var result = "\""
+        for scalar in text.unicodeScalars {
+            switch scalar {
+            case "\"": result += "\\\""
+            case "\\": result += "\\\\"
+            case "\u{08}": result += "\\b"
+            case "\u{0C}": result += "\\f"
+            case "\n": result += "\\n"
+            case "\r": result += "\\r"
+            case "\t": result += "\\t"
+            default:
+                if scalar.value < 0x20 {
+                    let hex = String(scalar.value, radix: 16)
+                    result += "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
+                } else {
+                    result.unicodeScalars.append(scalar)
+                }
+            }
+        }
+        return result + "\""
     }
 }
 
@@ -34,7 +150,12 @@ public enum SwiftAccessorEmitter {
     /// Throws `.identifierCollision` when two names in the same scope map to one identifier
     /// (e.g. `user_id` and `userId`), and `.identifierInvalid` for `options.namespace`.
     public static func emit(model: SchemaModel, options: SwiftAccessorOptions) throws(Diagnostics) -> GeneratedFile {
-        fatalError("unimplemented")
+        var writer = SwiftWriter(accessLevel: options.accessLevel)
+        let contents = writer.render(AccessorTree(model: model, scopes: options.scopes), namespace: options.namespace)
+        if !writer.issues.errors.isEmpty {
+            throw Diagnostics(writer.issues.errors)
+        }
+        return GeneratedFile(path: options.path, contents: contents)
     }
 }
 
@@ -42,6 +163,616 @@ public enum SwiftAccessorEmitter {
 public enum TypeScriptAccessorEmitter {
     /// Same collision rules as `SwiftAccessorEmitter`.
     public static func emit(model: SchemaModel, options: TypeScriptAccessorOptions) throws(Diagnostics) -> GeneratedFile {
-        fatalError("unimplemented")
+        var writer = TypeScriptWriter()
+        let contents = writer.render(AccessorTree(model: model, scopes: options.scopes), namespace: options.namespace)
+        if !writer.issues.errors.isEmpty {
+            throw Diagnostics(writer.issues.errors)
+        }
+        return GeneratedFile(path: options.path, contents: contents)
+    }
+}
+
+// MARK: - Shared preparation
+
+/// The provenance line (SPEC 6.4). The options carry no config path, so the default config name is used.
+private let provenance = "Generated by driftless from driftless.yml. Do not edit."
+
+/// One `collection/{docId}` step of a document path.
+private struct PathStep {
+    let collection: String
+    let documentID: String
+}
+
+/// A collection with everything the emitters need, sorted.
+private struct CollectionNode {
+    let name: String
+    let descriptionLines: [String]
+    /// From the root to this collection, inclusive.
+    let path: [PathStep]
+    /// Flattened dotted field names, sorted by Unicode scalars.
+    let fields: [String]
+    let subcollections: [CollectionNode]
+
+    init(_ collection: FirestoreCollection, parentPath: [PathStep]) {
+        let ownPath = parentPath + [PathStep(collection: collection.name, documentID: collection.documentID.name)]
+        var flattened: [String] = []
+        Self.flatten(collection.fields, prefix: nil, into: &flattened)
+        name = collection.name
+        descriptionLines = normalizedDescription(collection.description)
+        path = ownPath
+        fields = ScalarOrder.sorted(flattened)
+        subcollections = collection.collections
+            .sorted { ScalarOrder.precedes($0.name, $1.name) }
+            .map { CollectionNode($0, parentPath: ownPath) }
+    }
+
+    private static func flatten(_ fields: [FirestoreField], prefix: String?, into result: inout [String]) {
+        for field in fields {
+            let dotted = prefix.map { "\($0).\(field.name)" } ?? field.name
+            result.append(dotted)
+            flatten(field.fields, prefix: dotted, into: &result)
+        }
+    }
+
+    /// `users/{userId}/bookmarks/{bookmarkId}`.
+    var documentPathPattern: String {
+        path.map { "\($0.collection)/{\($0.documentID)}" }.joined(separator: "/")
+    }
+
+    /// `users/bookmarks`, used in diagnostics.
+    var label: String {
+        path.map(\.collection).joined(separator: "/")
+    }
+}
+
+private struct TableNode {
+    let name: String
+    let columns: [String]
+}
+
+private struct DatabaseNode {
+    let name: String
+    let tables: [TableNode]
+}
+
+/// The parts of a model selected by the accessor scopes, in emission order.
+private struct AccessorTree {
+    let collections: [CollectionNode]
+    /// Whether any `sql:` scope is requested (the `SQL` / `sql` member exists).
+    let includesSQL: Bool
+    let databases: [DatabaseNode]
+
+    init(model: SchemaModel, scopes: [AccessorScope]) {
+        var includesFirestore = false
+        var databaseNames: [String] = []
+        for scope in scopes {
+            switch scope {
+            case .firestore:
+                includesFirestore = true
+            case let .sql(database):
+                databaseNames.append(database)
+            }
+        }
+        if includesFirestore, let firestore = model.firestore {
+            collections = firestore.collections
+                .sorted { ScalarOrder.precedes($0.name, $1.name) }
+                .map { CollectionNode($0, parentPath: []) }
+        } else {
+            collections = []
+        }
+        includesSQL = !databaseNames.isEmpty
+        databases = model.databases
+            .filter { database in databaseNames.contains { ScalarOrder.equal($0, database.name) } }
+            .sorted { ScalarOrder.precedes($0.name, $1.name) }
+            .map { database in
+                DatabaseNode(
+                    name: database.name,
+                    tables: database.tables
+                        .sorted { ScalarOrder.precedes($0.name, $1.name) }
+                        .map { TableNode(name: $0.name, columns: $0.columns.map(\.name)) }
+                )
+            }
+    }
+}
+
+/// Splits a description into lines: CRLF / CR become LF, trailing whitespace is dropped, and
+/// leading / trailing blank lines are removed.
+private func normalizedDescription(_ text: String?) -> [String] {
+    guard let text else {
+        return []
+    }
+    let unified = text.replacingAll("\r\n", with: "\n").replacingAll("\r", with: "\n")
+    var lines = unified.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+        String(line.reversed().drop(while: { $0 == " " || $0 == "\t" }).reversed())
+    }
+    while lines.first?.isEmpty == true {
+        lines.removeFirst()
+    }
+    while lines.last?.isEmpty == true {
+        lines.removeLast()
+    }
+    return lines
+}
+
+private extension String {
+    /// Literal replacement without Foundation.
+    func replacingAll(_ target: String, with replacement: String) -> String {
+        var result = ""
+        var remainder = Substring(self)
+        while let range = remainder.firstRange(of: target), !range.isEmpty {
+            result += remainder[..<range.lowerBound]
+            result += replacement
+            remainder = remainder[range.upperBound...]
+        }
+        return result + remainder
+    }
+}
+
+// MARK: - Diagnostics collection
+
+/// One entry of a naming scope: the schema name and the identifier it maps to.
+private struct ScopeEntry {
+    let raw: String
+    let identifier: String
+}
+
+/// Collects `identifier-invalid` and `identifier-collision` diagnostics.
+private struct NameIssues {
+    private(set) var errors: [DriftlessError] = []
+
+    mutating func invalid(_ message: String) {
+        errors.append(DriftlessError(code: .identifierInvalid, message: message))
+    }
+
+    /// Reports names that share an identifier, or map to one of `reserved`, within one scope.
+    /// `nil` entries are names already reported as invalid.
+    mutating func checkScope(_ entries: [ScopeEntry?], reserved: [String], scope: String) {
+        var groups: [String: [String]] = [:]
+        for entry in entries.compactMap(\.self) {
+            groups[entry.identifier, default: []].append(entry.raw)
+        }
+        for identifier in ScalarOrder.sorted(groups.keys) {
+            let raws = ScalarOrder.sorted(groups[identifier] ?? [])
+            let quoted = raws.map { "'\($0)'" }.joined(separator: ", ")
+            if reserved.contains(identifier) {
+                errors.append(DriftlessError(
+                    code: .identifierCollision,
+                    message: "\(quoted) in \(scope) maps to the reserved member '\(identifier)'"
+                ))
+            } else if raws.count > 1 {
+                errors.append(DriftlessError(
+                    code: .identifierCollision,
+                    message: "\(quoted) in \(scope) map to the same identifier '\(identifier)'"
+                ))
+            }
+        }
+    }
+}
+
+// MARK: - Line writer
+
+private struct LineWriter {
+    let indentUnit: String
+    var level = 0
+    private(set) var lines: [String] = []
+
+    mutating func line(_ text: String) {
+        lines.append(text.isEmpty ? "" : String(repeating: indentUnit, count: level) + text)
+    }
+
+    mutating func blank() {
+        lines.append("")
+    }
+
+    var text: String {
+        lines.joined(separator: "\n") + "\n"
+    }
+}
+
+// MARK: - Swift
+
+private struct SwiftWriter {
+    var issues = NameIssues()
+    private var out = LineWriter(indentUnit: "    ")
+    private let access: String
+
+    init(accessLevel: SwiftAccessLevel) {
+        access = accessLevel.rawValue + " "
+    }
+
+    mutating func render(_ tree: AccessorTree, namespace: String) -> String {
+        if !IdentifierNaming.isSwiftIdentifier(namespace)
+            || IdentifierNaming.swiftKeywords.contains(namespace)
+            || IdentifierNaming.reservedSwiftTypeNames.contains(namespace)
+        {
+            issues.invalid("namespace '\(namespace)' is not a valid Swift type name")
+        }
+        out.line("// \(provenance)")
+        out.blank()
+        out.line("\(access)enum \(namespace) {")
+        out.level += 1
+        var entries: [ScopeEntry?] = []
+        var first = true
+        for collection in tree.collections {
+            if !first {
+                out.blank()
+            }
+            first = false
+            let name = typeName(collection.name, kind: "collection '\(collection.label)'")
+            entries.append(name.entry)
+            collectionBlock(collection, enumName: name.spelling)
+        }
+        if tree.includesSQL {
+            if !first {
+                out.blank()
+            }
+            sqlBlock(tree.databases)
+        }
+        issues.checkScope(entries, reserved: tree.includesSQL ? ["SQL"] : [], scope: "the root of '\(namespace)'")
+        out.level -= 1
+        out.line("}")
+        return out.text
+    }
+
+    private mutating func collectionBlock(_ collection: CollectionNode, enumName: String) {
+        for line in collection.descriptionLines {
+            out.line(line.isEmpty ? "///" : "/// \(line)")
+        }
+        if !collection.descriptionLines.isEmpty {
+            out.line("///")
+        }
+        out.line("/// Path: `\(collection.documentPathPattern)`")
+        out.line("\(access)enum \(enumName) {")
+        out.level += 1
+        out.line("\(access)static let collection = \(swiftString(collection.name))")
+        let parameters = pathParameters(collection)
+        if collection.path.count == 1 {
+            out.line("\(access)static let collectionPath = \(swiftString(collection.name))")
+        } else {
+            out.blank()
+            out.line("\(access)static func collectionPath(\(signature(parameters.dropLast()))) -> String {")
+            out.level += 1
+            out.line(interpolatedPath(collection.path, parameters: parameters, includeLastDocument: false))
+            out.level -= 1
+            out.line("}")
+        }
+        out.blank()
+        out.line("\(access)static func documentPath(\(signature(parameters))) -> String {")
+        out.level += 1
+        out.line(interpolatedPath(collection.path, parameters: parameters, includeLastDocument: true))
+        out.level -= 1
+        out.line("}")
+
+        if !collection.fields.isEmpty {
+            out.blank()
+            out.line("\(access)enum Field {")
+            out.level += 1
+            var fieldEntries: [ScopeEntry?] = []
+            for field in collection.fields {
+                let member = memberName(field, kind: "field '\(field)' of collection '\(collection.label)'")
+                fieldEntries.append(member.entry)
+                out.line("\(access)static let \(member.spelling) = \(swiftString(field))")
+            }
+            out.level -= 1
+            out.line("}")
+            issues.checkScope(fieldEntries, reserved: [], scope: "the fields of collection '\(collection.label)'")
+        }
+
+        var subEntries: [ScopeEntry?] = []
+        for sub in collection.subcollections {
+            out.blank()
+            let name = typeName(sub.name, kind: "collection '\(sub.label)'")
+            subEntries.append(name.entry)
+            collectionBlock(sub, enumName: name.spelling)
+        }
+        issues.checkScope(
+            subEntries,
+            reserved: ["collection", "collectionPath", "documentPath", "Field"],
+            scope: "collection '\(collection.label)'"
+        )
+        out.level -= 1
+        out.line("}")
+    }
+
+    private mutating func sqlBlock(_ databases: [DatabaseNode]) {
+        out.line("\(access)enum SQL {")
+        out.level += 1
+        var databaseEntries: [ScopeEntry?] = []
+        for (databaseIndex, database) in databases.enumerated() {
+            if databaseIndex > 0 {
+                out.blank()
+            }
+            let databaseName = typeName(database.name, kind: "database '\(database.name)'")
+            databaseEntries.append(databaseName.entry)
+            out.line("\(access)enum \(databaseName.spelling) {")
+            out.level += 1
+            var tableEntries: [ScopeEntry?] = []
+            for (tableIndex, table) in database.tables.enumerated() {
+                if tableIndex > 0 {
+                    out.blank()
+                }
+                let qualified = "\(database.name).\(table.name)"
+                let tableName = typeName(table.name, kind: "table '\(qualified)'")
+                tableEntries.append(tableName.entry)
+                out.line("\(access)enum \(tableName.spelling) {")
+                out.level += 1
+                out.line("\(access)static let table = \(swiftString(table.name))")
+                out.blank()
+                out.line("\(access)enum Column {")
+                out.level += 1
+                var columnEntries: [ScopeEntry?] = []
+                for column in table.columns {
+                    let member = memberName(column, kind: "column '\(qualified).\(column)'")
+                    columnEntries.append(member.entry)
+                    out.line("\(access)static let \(member.spelling) = \(swiftString(column))")
+                }
+                issues.checkScope(columnEntries, reserved: [], scope: "the columns of table '\(qualified)'")
+                out.level -= 1
+                out.line("}")
+                out.level -= 1
+                out.line("}")
+            }
+            issues.checkScope(tableEntries, reserved: [], scope: "database '\(database.name)'")
+            out.level -= 1
+            out.line("}")
+        }
+        issues.checkScope(databaseEntries, reserved: [], scope: "'SQL'")
+        out.level -= 1
+        out.line("}")
+    }
+
+    /// A type name and its scope entry; the entry is `nil` (and an error recorded) when the name is invalid.
+    private mutating func typeName(_ raw: String, kind: String) -> (spelling: String, entry: ScopeEntry?) {
+        let name = IdentifierNaming.swiftTypeName(raw)
+        if name.isEmpty {
+            issues.invalid("\(kind) has no letters or digits to form a Swift type name")
+            return (name, nil)
+        }
+        if IdentifierNaming.reservedSwiftTypeNames.contains(name) || !IdentifierNaming.isSwiftIdentifier(name) {
+            issues.invalid("\(kind) maps to '\(name)', which is not a valid Swift type name")
+            return (name, nil)
+        }
+        return (name, ScopeEntry(raw: raw, identifier: name))
+    }
+
+    /// A member spelling (back-quoted for keywords) and its scope entry; `nil` entry when invalid.
+    private mutating func memberName(_ raw: String, kind: String) -> (spelling: String, entry: ScopeEntry?) {
+        let plain = IdentifierNaming.lowerCamel(raw)
+        let spelling = IdentifierNaming.swiftMemberName(raw)
+        if plain.isEmpty {
+            issues.invalid("\(kind) has no letters or digits to form a Swift member name")
+            return (spelling, nil)
+        }
+        if !IdentifierNaming.isSwiftIdentifier(plain) {
+            issues.invalid("\(kind) maps to '\(plain)', which is not a valid Swift identifier")
+            return (spelling, nil)
+        }
+        return (spelling, ScopeEntry(raw: raw, identifier: plain))
+    }
+
+    /// Parameter spellings of the document ids from the root to `collection`.
+    private mutating func pathParameters(_ collection: CollectionNode) -> [String] {
+        var entries: [ScopeEntry?] = []
+        let spellings = collection.path.map { step in
+            let member = memberName(step.documentID, kind: "document id '\(step.documentID)' of collection '\(collection.label)'")
+            entries.append(member.entry)
+            return member.spelling
+        }
+        issues.checkScope(entries, reserved: [], scope: "the path parameters of collection '\(collection.label)'")
+        return spellings
+    }
+
+    private func signature(_ parameters: some Sequence<String>) -> String {
+        parameters.map { "\($0): String" }.joined(separator: ", ")
+    }
+
+    private func interpolatedPath(_ path: [PathStep], parameters: [String], includeLastDocument: Bool) -> String {
+        var segments: [String] = []
+        for (index, step) in path.enumerated() {
+            segments.append(swiftStringContent(step.collection))
+            if index < path.count - 1 || includeLastDocument {
+                segments.append("\\(\(parameters[index]))")
+            }
+        }
+        return "\"" + segments.joined(separator: "/") + "\""
+    }
+}
+
+/// A Swift string literal: escapes `\`, `"`, and control characters as `\u{...}`.
+private func swiftString(_ text: String) -> String {
+    "\"" + swiftStringContent(text) + "\""
+}
+
+private func swiftStringContent(_ text: String) -> String {
+    var result = ""
+    for scalar in text.unicodeScalars {
+        switch scalar {
+        case "\\": result += "\\\\"
+        case "\"": result += "\\\""
+        default:
+            if scalar.properties.generalCategory == .control {
+                result += "\\u{" + String(scalar.value, radix: 16) + "}"
+            } else {
+                result.unicodeScalars.append(scalar)
+            }
+        }
+    }
+    return result
+}
+
+// MARK: - TypeScript
+
+private struct TypeScriptWriter {
+    var issues = NameIssues()
+    private var out = LineWriter(indentUnit: "  ")
+
+    mutating func render(_ tree: AccessorTree, namespace: String) -> String {
+        if !IdentifierNaming.isTypeScriptIdentifier(namespace) || IdentifierNaming.typeScriptReservedWords.contains(namespace) {
+            issues.invalid("namespace '\(namespace)' is not a valid TypeScript identifier")
+        }
+        out.line("// \(provenance)")
+        out.blank()
+        out.line("export const \(namespace) = {")
+        out.level += 1
+        var entries: [ScopeEntry?] = []
+        for collection in tree.collections {
+            let key = propertyKey(collection.name, kind: "collection '\(collection.label)'")
+            entries.append(key.entry)
+            collectionBlock(collection, key: key.spelling)
+        }
+        if tree.includesSQL {
+            sqlBlock(tree.databases)
+        }
+        issues.checkScope(entries, reserved: tree.includesSQL ? ["sql"] : [], scope: "the root of '\(namespace)'")
+        out.level -= 1
+        out.line("} as const;")
+        return out.text
+    }
+
+    private mutating func collectionBlock(_ collection: CollectionNode, key: String) {
+        let pathLine = "Path: `\(collection.documentPathPattern)`"
+        if collection.descriptionLines.isEmpty {
+            out.line("/** \(pathLine) */")
+        } else {
+            out.line("/**")
+            for line in collection.descriptionLines + ["", pathLine] {
+                let escaped = line.replacingAll("*/", with: "*\\/")
+                out.line(escaped.isEmpty ? " *" : " * \(escaped)")
+            }
+            out.line(" */")
+        }
+        out.line("\(key): {")
+        out.level += 1
+        out.line("collection: \(IdentifierNaming.jsonString(collection.name)),")
+        let parameters = pathParameters(collection)
+        if collection.path.count == 1 {
+            out.line("collectionPath: \(IdentifierNaming.jsonString(collection.name)),")
+        } else {
+            let builder = template(collection.path, parameters, includeLastDocument: false)
+            out.line("collectionPath: (\(signature(parameters.dropLast()))): string => \(builder),")
+        }
+        let documentBuilder = template(collection.path, parameters, includeLastDocument: true)
+        out.line("documentPath: (\(signature(parameters))): string => \(documentBuilder),")
+
+        if !collection.fields.isEmpty {
+            out.line("field: {")
+            out.level += 1
+            var fieldEntries: [ScopeEntry?] = []
+            for field in collection.fields {
+                let fieldKey = propertyKey(field, kind: "field '\(field)' of collection '\(collection.label)'")
+                fieldEntries.append(fieldKey.entry)
+                out.line("\(fieldKey.spelling): \(IdentifierNaming.jsonString(field)),")
+            }
+            out.level -= 1
+            out.line("},")
+            issues.checkScope(fieldEntries, reserved: [], scope: "the fields of collection '\(collection.label)'")
+        }
+
+        var subEntries: [ScopeEntry?] = []
+        for sub in collection.subcollections {
+            let subKey = propertyKey(sub.name, kind: "collection '\(sub.label)'")
+            subEntries.append(subKey.entry)
+            collectionBlock(sub, key: subKey.spelling)
+        }
+        issues.checkScope(
+            subEntries,
+            reserved: ["collection", "collectionPath", "documentPath", "field"],
+            scope: "collection '\(collection.label)'"
+        )
+        out.level -= 1
+        out.line("},")
+    }
+
+    private mutating func sqlBlock(_ databases: [DatabaseNode]) {
+        out.line("sql: {")
+        out.level += 1
+        var databaseEntries: [ScopeEntry?] = []
+        for database in databases {
+            let databaseKey = propertyKey(database.name, kind: "database '\(database.name)'")
+            databaseEntries.append(databaseKey.entry)
+            out.line("\(databaseKey.spelling): {")
+            out.level += 1
+            var tableEntries: [ScopeEntry?] = []
+            for table in database.tables {
+                let qualified = "\(database.name).\(table.name)"
+                let tableKey = propertyKey(table.name, kind: "table '\(qualified)'")
+                tableEntries.append(tableKey.entry)
+                out.line("\(tableKey.spelling): {")
+                out.level += 1
+                out.line("table: \(IdentifierNaming.jsonString(table.name)),")
+                out.line("column: {")
+                out.level += 1
+                var columnEntries: [ScopeEntry?] = []
+                for column in table.columns {
+                    let columnKey = propertyKey(column, kind: "column '\(qualified).\(column)'")
+                    columnEntries.append(columnKey.entry)
+                    out.line("\(columnKey.spelling): \(IdentifierNaming.jsonString(column)),")
+                }
+                issues.checkScope(columnEntries, reserved: [], scope: "the columns of table '\(qualified)'")
+                out.level -= 1
+                out.line("},")
+                out.level -= 1
+                out.line("},")
+            }
+            issues.checkScope(tableEntries, reserved: [], scope: "database '\(database.name)'")
+            out.level -= 1
+            out.line("},")
+        }
+        issues.checkScope(databaseEntries, reserved: [], scope: "'sql'")
+        out.level -= 1
+        out.line("},")
+    }
+
+    /// A property key spelling and its scope entry; `nil` entry (and an error) when the name has no words.
+    private mutating func propertyKey(_ raw: String, kind: String) -> (spelling: String, entry: ScopeEntry?) {
+        let plain = IdentifierNaming.lowerCamel(raw)
+        if plain.isEmpty {
+            issues.invalid("\(kind) has no letters or digits to form a TypeScript property key")
+            return (IdentifierNaming.jsonString(raw), nil)
+        }
+        return (IdentifierNaming.typeScriptPropertyKey(raw), ScopeEntry(raw: raw, identifier: plain))
+    }
+
+    /// Parameter names of the document ids from the root to `collection`.
+    private mutating func pathParameters(_ collection: CollectionNode) -> [String] {
+        var entries: [ScopeEntry?] = []
+        let names = collection.path.map { step in
+            let name = IdentifierNaming.lowerCamel(step.documentID)
+            if name.isEmpty
+                || !IdentifierNaming.isTypeScriptIdentifier(name)
+                || IdentifierNaming.typeScriptReservedWords.contains(name)
+            {
+                issues.invalid(
+                    "document id '\(step.documentID)' of collection '\(collection.label)' maps to '\(name)', "
+                        + "which is not a valid TypeScript parameter name"
+                )
+                entries.append(nil)
+            } else {
+                entries.append(ScopeEntry(raw: step.documentID, identifier: name))
+            }
+            return name
+        }
+        issues.checkScope(entries, reserved: [], scope: "the path parameters of collection '\(collection.label)'")
+        return names
+    }
+
+    private func signature(_ parameters: some Sequence<String>) -> String {
+        parameters.map { "\($0): string" }.joined(separator: ", ")
+    }
+
+    private func template(_ path: [PathStep], _ parameters: [String], includeLastDocument: Bool) -> String {
+        var segments: [String] = []
+        for (index, step) in path.enumerated() {
+            segments.append(templateContent(step.collection))
+            if index < path.count - 1 || includeLastDocument {
+                segments.append("${\(parameters[index])}")
+            }
+        }
+        return "`" + segments.joined(separator: "/") + "`"
+    }
+
+    /// Escapes `\`, backticks, and `${` inside a template literal.
+    private func templateContent(_ text: String) -> String {
+        text.replacingAll("\\", with: "\\\\").replacingAll("`", with: "\\`").replacingAll("${", with: "\\${")
     }
 }
