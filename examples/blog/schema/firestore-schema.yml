@@ -33,6 +33,11 @@ collections:
       likeCount: { type: integer, required: true }
       viewCount: { type: integer, required: true }
       lastCommentAt: { type: timestamp }
+    rules:
+      read: public
+      create: deny
+      update: { predicate: isAdmin }
+      delete: { predicate: isAdmin }
   moderationQueue:
     description: Reports awaiting review. Never readable by clients.
     access: server

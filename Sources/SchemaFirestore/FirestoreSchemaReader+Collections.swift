@@ -28,6 +28,7 @@ extension FirestoreSchemaReader {
             report(.firestoreMissingKey, "collection '\(key.name)' is missing required key '\(required)'", key.node)
         }
         var subcollections: Node?
+        var rules: (key: MappingKey, value: Node)?
         for (member, value) in pairs {
             switch member.name {
             case "description": collection.description = text(value, of: "'description'")
@@ -36,8 +37,12 @@ extension FirestoreSchemaReader {
             case "mirrors": collection.mirrors = readMirrors(value)
             case "fields": collection.fields = readFields(value)
             case "collections": subcollections = value
+            case "rules": rules = (member, value)
             default: reportUnknownKey(member, in: "collection '\(key.name)'")
             }
+        }
+        if let rules {
+            collection.rules = readRules(rules.key, rules.value, collection: collection, ancestorDocIDs: ancestorDocIDs)
         }
         if let subcollections {
             let docIDs = ancestorDocIDs + [collection.documentID.name]
@@ -51,7 +56,7 @@ extension FirestoreSchemaReader {
             return nil
         }
         guard let access = FirestoreAccess(rawValue: raw) else {
-            report(.firestoreInvalidYAML, "invalid access '\(raw)': expected client or server", node)
+            report(.firestoreInvalidYAML, "invalid access '\(raw)': expected client, server, or locked", node)
             return nil
         }
         return access

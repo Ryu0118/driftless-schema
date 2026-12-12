@@ -10,6 +10,11 @@ struct ModelBuilder {
 
     /// Derives the model, or throws every diagnostic found across all sources.
     func build() throws(Diagnostics) -> SchemaModel {
+        try buildWithManagedRules().model
+    }
+
+    /// Like `build`, plus the updated rules file when `firestore.manageRules` is on.
+    func buildWithManagedRules() throws(Diagnostics) -> (model: SchemaModel, managedRules: GeneratedFile?) {
         var collector = DiagnosticCollector()
         var derived: [DerivedDatabase] = []
         for database in config.databases {
@@ -18,7 +23,7 @@ struct ModelBuilder {
             }
         }
         let declared = readOverlay(collector: &collector)
-        let firestore = readFirestore(collector: &collector)
+        let (firestore, managedRules) = readFirestore(collector: &collector)
         let sourcesLoaded = derived.count == config.databases.count
             && (config.relations == nil || declared != nil)
             && (config.firestore == nil || firestore != nil)
@@ -34,7 +39,7 @@ struct ModelBuilder {
             } ?? []
         }
         try collector.throwIfFailed()
-        return SchemaModel(databases: derived.map(\.database), firestore: firestore, relations: relations)
+        return (SchemaModel(databases: derived.map(\.database), firestore: firestore, relations: relations), managedRules)
     }
 
     // MARK: SQL databases
@@ -111,25 +116,37 @@ struct ModelBuilder {
 
     /// Parses the Firestore schema and, when configured, checks the rules file against it.
     /// The rules file is parsed even when the schema is invalid, so syntax errors still surface.
-    private func readFirestore(collector: inout DiagnosticCollector) -> FirestoreSchema? {
+    /// With `manageRules`, the managed regions are updated first and the check runs on the result.
+    private func readFirestore(collector: inout DiagnosticCollector) -> (FirestoreSchema?, GeneratedFile?) {
         guard let section = config.firestore else {
-            return nil
+            return (nil, nil)
         }
         let schema = readText(at: section.schema, collector: &collector).flatMap { text in
             collector.runAll { () throws(Diagnostics) in
                 try FirestoreSchemaParser.parse(yaml: text, file: section.schema)
             }
         }
-        if let rulesFile = section.rules, let text = readText(at: rulesFile, collector: &collector) {
-            let matches = collector.run { () throws(DriftlessError) in
-                try RulesParser.parse(text, file: rulesFile)
-            }
-            if let matches, let schema {
-                let options = RulesCheckOptions(allowCatchAll: section.rulesOptions.allowCatchAll)
-                collector.append(RulesConsistencyChecker.check(matches: matches, schema: schema, file: rulesFile, options: options))
-            }
+        guard let rulesFile = section.rules, var text = readText(at: rulesFile, collector: &collector) else {
+            return (schema, nil)
         }
-        return schema
+        var managed: GeneratedFile?
+        if section.manageRules {
+            guard let schema, let updated = collector.runAll({ () throws(Diagnostics) in
+                try ManagedRulesUpdater.update(rules: text, schema: schema, file: rulesFile)
+            }) else {
+                return (schema, nil)
+            }
+            text = updated
+            managed = GeneratedFile(path: rulesFile, contents: updated)
+        }
+        let matches = collector.run { () throws(DriftlessError) in
+            try RulesParser.parse(text, file: rulesFile)
+        }
+        if let matches, let schema {
+            let options = RulesCheckOptions(allowCatchAll: section.rulesOptions.allowCatchAll)
+            collector.append(RulesConsistencyChecker.check(matches: matches, schema: schema, file: rulesFile, options: options))
+        }
+        return (schema, managed)
     }
 
     private func readText(at path: ProjectPath, collector: inout DiagnosticCollector) -> String? {

@@ -4,6 +4,9 @@ public enum FirestoreAccess: String, Sendable, Hashable, Codable {
     case client
     /// Only accessed with admin credentials; must NOT appear in the rules file.
     case server
+    /// Clients may neither read nor write. A deny-all `match` may appear in the rules file; with
+    /// managed rules, one is generated.
+    case locked
 }
 
 /// The document id convention of a collection.

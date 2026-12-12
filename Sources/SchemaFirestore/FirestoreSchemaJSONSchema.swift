@@ -10,7 +10,8 @@ public enum FirestoreSchemaJSONSchema {
     }
 
     private static let collectionNamePattern = "^[A-Za-z][A-Za-z0-9_-]*$"
-    private static let identifierPattern = "^[A-Za-z_][A-Za-z0-9_]*$"
+    /// `[A-Za-z_][A-Za-z0-9_]*`, for field, docId, and predicate names.
+    static let identifierPattern = "^[A-Za-z_][A-Za-z0-9_]*$"
 
     private static var document: CanonicalJSON {
         .object([
@@ -29,6 +30,8 @@ public enum FirestoreSchemaJSONSchema {
                 "docId": documentID,
                 "fields": namedMap(pattern: identifierPattern, value: "field"),
                 "field": field,
+                "rules": rules,
+                "rule": rule,
             ]),
         ])
     }
@@ -40,11 +43,12 @@ public enum FirestoreSchemaJSONSchema {
             "required": strings(["access", "docId"]),
             "properties": .object([
                 "description": typed("string"),
-                "access": .object(["enum": strings(["client", "server"])]),
+                "access": .object(["enum": strings(["client", "server", "locked"])]),
                 "docId": reference("docId"),
                 "mirrors": .object(["type": .string("string"), "pattern": .string("^[^.]+\\.[^.]+$")]),
                 "fields": reference("fields"),
                 "collections": reference("collections"),
+                "rules": reference("rules"),
             ]),
         ])
     }
@@ -91,15 +95,18 @@ public enum FirestoreSchemaJSONSchema {
         ])
     }
 
-    private static func reference(_ name: String) -> CanonicalJSON {
+    /// Shared JSON Schema building helper.
+    static func reference(_ name: String) -> CanonicalJSON {
         .object(["$ref": .string("#/$defs/\(name)")])
     }
 
-    private static func typed(_ type: String) -> CanonicalJSON {
+    /// Shared JSON Schema building helper.
+    static func typed(_ type: String) -> CanonicalJSON {
         .object(["type": .string(type)])
     }
 
-    private static func strings(_ values: [String]) -> CanonicalJSON {
+    /// Shared JSON Schema building helper.
+    static func strings(_ values: [String]) -> CanonicalJSON {
         .array(values.map(CanonicalJSON.string))
     }
 }

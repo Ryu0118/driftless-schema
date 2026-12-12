@@ -34,12 +34,20 @@ public struct FirestoreConfig: Sendable, Hashable {
     public var rules: ProjectPath?
     /// Options for the rules consistency check.
     public var rulesOptions: RulesOptionsConfig
+    /// Whether `generate` and `check` maintain the managed regions of `rules` (`manageRules`).
+    public var manageRules: Bool
 
     /// Creates a Firestore section.
-    public init(schema: ProjectPath, rules: ProjectPath?, rulesOptions: RulesOptionsConfig = RulesOptionsConfig()) {
+    public init(
+        schema: ProjectPath,
+        rules: ProjectPath?,
+        rulesOptions: RulesOptionsConfig = RulesOptionsConfig(),
+        manageRules: Bool = false
+    ) {
         self.schema = schema
         self.rules = rules
         self.rulesOptions = rulesOptions
+        self.manageRules = manageRules
     }
 }
 

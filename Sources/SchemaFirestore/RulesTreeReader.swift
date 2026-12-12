@@ -13,8 +13,10 @@ struct RulesTreeReader {
     }
 
     private var scanner: RulesScanner
-    private var stack: [Frame] = []
+    private var stack: [(frame: Frame, line: Int)] = []
     private var matches: [RulesMatch] = []
+    private var blocks: [RulesBlock] = []
+    private var functions: Set<String> = []
     private var foundService = false
     private var foundTopLevelMatch = false
 
@@ -25,6 +27,11 @@ struct RulesTreeReader {
 
     /// Returns every non-top-level `match` in source order, or throws `.rulesSyntaxError`.
     mutating func read() throws(DriftlessError) -> [RulesMatch] {
+        try readStructure().matches
+    }
+
+    /// Returns the matches, every block with its brace lines, and the declared function names.
+    mutating func readStructure() throws(DriftlessError) -> RulesStructure {
         while let (token, line) = try scanner.next() {
             try consume(token, line: line)
         }
@@ -37,7 +44,7 @@ struct RulesTreeReader {
         if !foundTopLevelMatch {
             throw scanner.syntaxError("missing top-level 'match /databases/{database}/documents' block", line: nil)
         }
-        return matches
+        return RulesStructure(matches: matches, blocks: blocks, functions: functions)
     }
 
     private mutating func consume(_ token: RulesToken, line: Int) throws(DriftlessError) {
@@ -46,29 +53,43 @@ struct RulesTreeReader {
             try readService(line: line)
         case .word("match"):
             try readMatchIfPresent(line: line)
+        case .word("function"):
+            try readFunctionName(line: line)
         case .open:
-            stack.append(.other)
+            stack.append((.other, line))
         case .close:
-            guard stack.popLast() != nil else {
+            guard let closed = stack.popLast() else {
                 throw scanner.syntaxError("unbalanced braces: unexpected '}'", line: line)
             }
+            blocks.append(RulesBlock(kind: Self.kind(of: closed.frame), open: closed.line, close: line))
         case .word, .other:
             break
         }
     }
 
+    private mutating func readFunctionName(line _: Int) throws(DriftlessError) {
+        guard let next = try scanner.next() else {
+            return
+        }
+        if case let .word(name) = next.token {
+            functions.insert(name)
+            return
+        }
+        try consume(next.token, line: next.line)
+    }
+
     private mutating func readService(line: Int) throws(DriftlessError) {
-        guard case let .word(name)? = try scanner.next()?.token, try scanner.next()?.token == .open else {
+        guard case let .word(name)? = try scanner.next()?.token, let brace = try scanner.next(), brace.token == .open else {
             throw scanner.syntaxError("expected 'service <name> {'", line: line)
         }
         let isFirestore = name == "cloud.firestore" && !foundService
         foundService = foundService || isFirestore
-        stack.append(isFirestore ? .service : .other)
+        stack.append((isFirestore ? .service : .other, brace.line))
     }
 
     private mutating func readMatchIfPresent(line: Int) throws(DriftlessError) {
         let prefix: [RulesPathSegment]
-        switch stack.last {
+        switch stack.last?.frame {
         case .service: prefix = []
         case let .match(segments): prefix = segments
         case .other, nil: return
@@ -76,20 +97,28 @@ struct RulesTreeReader {
         guard let path = try scanner.readPath() else {
             return
         }
-        guard try scanner.next()?.token == .open else {
+        guard let brace = try scanner.next(), brace.token == .open else {
             throw scanner.syntaxError("expected '{' after match path", line: line)
         }
-        guard case .service = stack.last else {
+        guard case .service = stack.last?.frame else {
             let segments = prefix + path
             matches.append(RulesMatch(segments: segments, line: line))
-            stack.append(.match(segments))
+            stack.append((.match(segments), brace.line))
             return
         }
         guard Self.isDocumentsRoot(path) else {
             throw scanner.syntaxError("the top-level match must be /databases/{database}/documents", line: line)
         }
         foundTopLevelMatch = true
-        stack.append(.match([]))
+        stack.append((.match([]), brace.line))
+    }
+
+    private static func kind(of frame: Frame) -> RulesBlock.Kind {
+        switch frame {
+        case .service: .service
+        case let .match(segments): .match(segments)
+        case .other: .other
+        }
     }
 
     private static func isDocumentsRoot(_ path: [RulesPathSegment]) -> Bool {

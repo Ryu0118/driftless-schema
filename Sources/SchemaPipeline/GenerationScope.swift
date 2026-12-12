@@ -14,6 +14,8 @@ public struct GenerationScope: OptionSet, Sendable, Hashable {
     public static let accessors = GenerationScope(rawValue: 1 << 1)
     /// The diagram directory.
     public static let diagrams = GenerationScope(rawValue: 1 << 2)
+    /// The managed regions of the rules file (only when `firestore.manageRules` is on).
+    public static let rules = GenerationScope(rawValue: 1 << 3)
     /// Every generator.
-    public static let all: GenerationScope = [.model, .accessors, .diagrams]
+    public static let all: GenerationScope = [.model, .accessors, .diagrams, .rules]
 }

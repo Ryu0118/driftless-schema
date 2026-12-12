@@ -76,7 +76,7 @@ schema/relations.yml:6: error[relation-unknown-column]: relation endpoint 'main.
 | `db/<name>/migrations/*.sql` (or a `drizzle-kit export` file) | The SQL schema. Applied to an in-memory SQLite and introspected |
 | `relations.yml` | Relations that have no FOREIGN KEY, e.g. `comments.user_id -> users.id` |
 | `firestore-schema.yml` | Collections, subcollections, typed fields, references |
-| `firestore.rules` | Optional. Checked against the Firestore schema |
+| `firestore.rules` | Optional. Checked against the Firestore schema; with `manageRules`, marked regions are generated from `rules:` blocks ([managed rules](docs/managed-rules.md)) |
 
 The configuration of the example project:
 
@@ -92,6 +92,7 @@ relations: schema/relations.yml
 firestore:
   schema: schema/firestore-schema.yml
   rules: firestore.rules
+  manageRules: true
 
 outputs:
   model: generated/schema.json
@@ -172,4 +173,4 @@ Output is a pure function of the input files and the config: same inputs, same b
 
 ## Further reading
 
-- Reference: [configuration](docs/configuration.md) · [input files](docs/inputs.md) · [generated output](docs/generated-output.md) · [diagrams](docs/diagrams.md) · [CLI](docs/cli.md)
+- Reference: [configuration](docs/configuration.md) · [input files](docs/inputs.md) · [managed rules](docs/managed-rules.md) · [generated output](docs/generated-output.md) · [diagrams](docs/diagrams.md) · [CLI](docs/cli.md)

@@ -14,6 +14,8 @@ public struct FirestoreCollection: Sendable, Hashable, Codable {
     public var mirrors: SQLTableReference?
     /// Subcollections, sorted by `name`.
     public var collections: [FirestoreCollection]
+    /// The `rules:` block, used for managed rules regions. Only `access: client` collections have one.
+    public var rules: FirestoreCollectionRules?
 
     /// Creates a collection.
     public init(
@@ -23,7 +25,8 @@ public struct FirestoreCollection: Sendable, Hashable, Codable {
         documentID: FirestoreDocumentID,
         fields: [FirestoreField] = [],
         mirrors: SQLTableReference? = nil,
-        collections: [FirestoreCollection] = []
+        collections: [FirestoreCollection] = [],
+        rules: FirestoreCollectionRules? = nil
     ) {
         self.name = name
         self.description = description
@@ -32,6 +35,7 @@ public struct FirestoreCollection: Sendable, Hashable, Codable {
         self.fields = fields
         self.mirrors = mirrors
         self.collections = collections
+        self.rules = rules
     }
 }
 
