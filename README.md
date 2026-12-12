@@ -1,8 +1,8 @@
 # driftless
 
-**Make your schema files the single source of truth, and fail CI the moment anything drifts from them.**
+**Define your schema in files, and the code and the diagrams generated from them can never drift.**
 
-driftless reads the schema you already commit (SQLite / Cloudflare D1 migrations, a Firestore layout, security rules) and derives typed Swift and TypeScript accessors, a canonical JSON model, and ER diagrams from it. No more `"users"` and `"post_id"` string literals scattered through application code.
+Keep the schema in files you already commit (SQLite / Cloudflare D1 migrations, a Firestore layout in YAML, security rules). driftless generates typed Swift and TypeScript accessors, a canonical JSON model, and ER diagrams from them, and `driftless check` fails CI when any generated file is stale. No more `"users"` and `"post_id"` string literals scattered through application code.
 
 ```text
 db/*/migrations/*.sql ─┐                        ┌─► schema.json                (canonical model)
@@ -14,9 +14,9 @@ firestore.rules ───────┘   driftless check ────► exit 
 
 ## Features
 
-- 🔒 **Drift fails CI** — `driftless check` exits non-zero when a migration, relation, or rule changed without regenerating, or when a declared relation points at something that no longer exists
-- 🏷️ **No string literals** — generated Swift and TypeScript constants and path builders for every table, column, collection, and field; a rename becomes a compile error
-- 🗺️ **ER diagrams for free** — SQL and Firestore relations drawn as static, self-contained HTML you can host anywhere
+- 🧬 **One source, nothing to drift** — code and diagrams are generated from the schema files, so they always match them, and CI fails the moment a committed output is stale
+- 🏷️ **No string literals in code** — generated Swift and TypeScript constants and path builders for every table, column, collection, and field; a rename becomes a compile error
+- 🗺️ **Diagrams that are always current** — SQL and Firestore relations as static, self-contained HTML, regenerated with the schema instead of redrawn by hand
 
 ## Installation
 
