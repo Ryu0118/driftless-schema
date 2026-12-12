@@ -203,7 +203,7 @@ struct ProjectConfigParserTests {
             "outputs:", "  model: ./out/./m.json",
         ])
         #expect(config.databases.first?.source == .migrations(directory: pp("db/m")))
-        #expect(config.relations == pp("r.yml"))
+        #expect(config.relations == pp("a/r.yml"))
         #expect(config.outputs.model == pp("out/m.json"))
     }
 

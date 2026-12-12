@@ -151,7 +151,7 @@ private func minimalField(_ fieldKey: String) -> String {
             """
         // `_x` is not a valid collection name (must start with a letter).
         #expect(codes(try parseErrors(yaml)).contains(.firestoreInvalidName))
-        let ok = yaml.replacingOccurrences(of: "  _x: { access: client, docId: { name: id } }\n", with: "")
+        let ok = yaml.replacingOccurrences(of: "  _x: { access: client, docId: { name: id } }", with: "")
         #expect(try parseSchema(ok).collections.map(\.name) == ["B", "a", "b"])
     }
 

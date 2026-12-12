@@ -468,7 +468,7 @@ struct BuildModelTests {
     // kills: client collection without rule coverage not flagged
     @Test func clientCollectionUncoveredByRules() throws {
         let fs = Example.makeFS()
-        fs.set("firestore.rules", Example.rules.replacingOccurrences(of: "match /bookmarks/{bookmarkId} {\n      allow read, write: if request.auth.uid == userId;\n    }", with: ""))
+        fs.set("firestore.rules", Example.rules.replacingOccurrences(of: "match /bookmarks/{bookmarkId} {\n        allow read, write: if request.auth.uid == userId;\n      }", with: ""))
         let (pipeline, config) = try Example.load(fs)
         let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
         #expect(codes(diagnostics).contains(.rulesClientCollectionUncovered))
