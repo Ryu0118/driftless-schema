@@ -27,7 +27,7 @@ public enum ErrorCode: String, Sendable, Hashable, Codable, CaseIterable {
     /// A file could not be written or removed.
     case fileWriteFailed = "file-write-failed"
 
-    // MARK: Configuration (schemagraph.yml)
+    // MARK: Configuration (driftless.yml)
     case configInvalidYAML = "config-invalid-yaml"
     case configUnsupportedVersion = "config-unsupported-version"
     case configUnknownKey = "config-unknown-key"
@@ -93,7 +93,7 @@ public enum ErrorCode: String, Sendable, Hashable, Codable, CaseIterable {
 
 /// A single diagnostic. Equality and ordering ignore nothing: tests may compare whole values,
 /// but should prefer asserting on `code` and `location` because `message` wording may change.
-public struct SchemaGraphError: Error, Sendable, Hashable, Codable, Comparable, CustomStringConvertible {
+public struct DriftlessError: Error, Sendable, Hashable, Codable, Comparable, CustomStringConvertible {
     public var code: ErrorCode
     public var message: String
     public var location: SourceLocation?
@@ -105,7 +105,7 @@ public struct SchemaGraphError: Error, Sendable, Hashable, Codable, Comparable, 
     }
 
     /// Orders by location (`nil` last), then `code.rawValue`, then `message`.
-    public static func < (lhs: SchemaGraphError, rhs: SchemaGraphError) -> Bool {
+    public static func < (lhs: DriftlessError, rhs: DriftlessError) -> Bool {
         fatalError("unimplemented")
     }
 
@@ -118,11 +118,11 @@ public struct SchemaGraphError: Error, Sendable, Hashable, Codable, Comparable, 
 /// A non-empty, sorted collection of diagnostics, thrown by operations that validate
 /// many things at once and report everything they find instead of stopping at the first error.
 public struct Diagnostics: Error, Sendable, Hashable, CustomStringConvertible {
-    /// Sorted with `SchemaGraphError.<`; never empty.
-    public let errors: [SchemaGraphError]
+    /// Sorted with `DriftlessError.<`; never empty.
+    public let errors: [DriftlessError]
 
     /// Sorts and de-duplicates `errors`. Precondition: `errors` is not empty.
-    public init(_ errors: [SchemaGraphError]) {
+    public init(_ errors: [DriftlessError]) {
         fatalError("unimplemented")
     }
 

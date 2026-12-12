@@ -2,21 +2,21 @@
 /// so implementations never see absolute paths. Tests provide their own in-memory fake.
 public protocol FileSystem: Sendable {
     /// Reads a UTF-8 text file. Throws `.fileReadFailed` if missing, unreadable, or not UTF-8.
-    func readText(at path: ProjectPath) throws(SchemaGraphError) -> String
+    func readText(at path: ProjectPath) throws(DriftlessError) -> String
 
     /// Names (not paths) of regular files directly inside `directory`, sorted by Unicode
     /// scalar order. Hidden files (leading `.`) are excluded. Throws `.fileReadFailed`
     /// if the directory does not exist.
-    func listFiles(in directory: ProjectPath) throws(SchemaGraphError) -> [String]
+    func listFiles(in directory: ProjectPath) throws(DriftlessError) -> [String]
 
     /// Whether a regular file exists at `path`.
     func fileExists(at path: ProjectPath) -> Bool
 
     /// Writes `text` as UTF-8, creating intermediate directories. Throws `.fileWriteFailed`.
-    func writeText(_ text: String, to path: ProjectPath) throws(SchemaGraphError)
+    func writeText(_ text: String, to path: ProjectPath) throws(DriftlessError)
 
     /// Removes a regular file. Throws `.fileWriteFailed`.
-    func removeFile(at path: ProjectPath) throws(SchemaGraphError)
+    func removeFile(at path: ProjectPath) throws(DriftlessError)
 }
 
 /// A file produced by a generator: a project-relative path and its exact contents.
@@ -40,7 +40,7 @@ public struct GeneratedFile: Sendable, Hashable, Comparable {
 public struct GenerationPlan: Sendable, Hashable {
     /// Sorted by path; paths are unique.
     public var files: [GeneratedFile]
-    /// Directories wholly owned by schemagraph (the diagram directory). Files inside them
+    /// Directories wholly owned by driftless (the diagram directory). Files inside them
     /// that are not in `files` are stale and get removed by `generate` / reported by `check`.
     public var ownedDirectories: [ProjectPath]
 
@@ -92,5 +92,5 @@ public struct ProcessOutput: Sendable, Hashable {
 public protocol ProcessRunning: Sendable {
     /// Runs `arguments[0]` (resolved via `PATH`) with the remaining arguments in `workingDirectory`.
     /// Throws `.externalCommandUnavailable` if the executable cannot be found.
-    func run(_ arguments: [String], workingDirectory: ProjectPath) throws(SchemaGraphError) -> ProcessOutput
+    func run(_ arguments: [String], workingDirectory: ProjectPath) throws(DriftlessError) -> ProcessOutput
 }

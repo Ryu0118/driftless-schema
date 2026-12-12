@@ -21,14 +21,14 @@ import SchemaCore
     // kills: invalid names accepted (empty segment, leading digit/underscore/hyphen, dot, space, non-ASCII, padding)
     @Test(arguments: ["", "/", "a//b", "/a", "a/", "1abc", "_a", "-a", "a.b", "a b", " users", "users ", "a/1b", "\u{FC}ser", "a/b c", "a/./b", "a/../b"])
     func rejectsInvalid(text: String) {
-        let error = failure { () throws(SchemaGraphError) -> CollectionPath in try CollectionPath(parsing: text, location: nil) }
+        let error = failure { () throws(DriftlessError) -> CollectionPath in try CollectionPath(parsing: text, location: nil) }
         #expect(error?.code == .firestoreInvalidName, "expected rejection of \(text.debugDescription)")
     }
 
     // kills: location dropped from the diagnostic
     @Test func errorCarriesLocation() {
         let l = SourceLocation(file: "schema/relations.yml", line: 7)
-        let error = failure { () throws(SchemaGraphError) -> CollectionPath in try CollectionPath(parsing: "a//b", location: l) }
+        let error = failure { () throws(DriftlessError) -> CollectionPath in try CollectionPath(parsing: "a//b", location: l) }
         #expect(error?.location == l)
     }
 
@@ -84,14 +84,14 @@ import SchemaCore
     // kills: wrong part count / empty part accepted; wrong error code
     @Test(arguments: ["", "main", "main.users", "a.b.c.d", "main..id", ".users.id", "main.users.", "..", "..."])
     func columnReferenceRejects(text: String) {
-        let error = failure { () throws(SchemaGraphError) -> SQLColumnReference in try SQLColumnReference(parsing: text, location: nil) }
+        let error = failure { () throws(DriftlessError) -> SQLColumnReference in try SQLColumnReference(parsing: text, location: nil) }
         #expect(error?.code == .configInvalidValue, "expected rejection of \(text.debugDescription)")
     }
 
     // kills: location dropped
     @Test func columnReferenceErrorLocation() {
         let l = SourceLocation(file: "schema/relations.yml", line: 4)
-        let error = failure { () throws(SchemaGraphError) -> SQLColumnReference in try SQLColumnReference(parsing: "a.b", location: l) }
+        let error = failure { () throws(DriftlessError) -> SQLColumnReference in try SQLColumnReference(parsing: "a.b", location: l) }
         #expect(error?.location == l)
     }
 
@@ -113,7 +113,7 @@ import SchemaCore
         #expect(t == SQLTableReference(database: "main", table: "users"))
         #expect(t.description == "main.users")
         for bad in ["", "main", "main.users.id", ".users", "main.", "."] {
-            let error = failure { () throws(SchemaGraphError) -> SQLTableReference in try SQLTableReference(parsing: bad, location: nil) }
+            let error = failure { () throws(DriftlessError) -> SQLTableReference in try SQLTableReference(parsing: bad, location: nil) }
             #expect(error?.code == .configInvalidValue, "expected rejection of \(bad.debugDescription)")
         }
     }

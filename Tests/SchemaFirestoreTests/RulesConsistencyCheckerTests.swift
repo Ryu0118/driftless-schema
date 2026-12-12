@@ -5,7 +5,7 @@ import Testing
 
 private func loc(_ line: Int?) -> SchemaCore.SourceLocation { SchemaCore.SourceLocation(file: rulesFile, line: line) }
 
-private func onlyError(_ errors: [SchemaGraphError], _ code: ErrorCode, line: Int? = nil) {
+private func onlyError(_ errors: [DriftlessError], _ code: ErrorCode, line: Int? = nil) {
     #expect(errors.count == 1, "got \(errors)")
     #expect(errors.first?.code == code)
     #expect(errors.first?.location?.file == rulesFile)

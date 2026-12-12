@@ -1,8 +1,8 @@
 import Foundation
 import SchemaCore
 
-/// Runs a typed-throwing body and returns the thrown `SchemaGraphError`, or nil on success.
-func failure<T>(_ body: () throws(SchemaGraphError) -> T) -> SchemaGraphError? {
+/// Runs a typed-throwing body and returns the thrown `DriftlessError`, or nil on success.
+func failure<T>(_ body: () throws(DriftlessError) -> T) -> DriftlessError? {
     do {
         _ = try body()
         return nil
@@ -57,18 +57,18 @@ final class FakeFileSystem: FileSystem, @unchecked Sendable {
 
     var writeOperations: Int { lock.lock(); defer { lock.unlock() }; return writes }
 
-    func readText(at path: ProjectPath) throws(SchemaGraphError) -> String {
+    func readText(at path: ProjectPath) throws(DriftlessError) -> String {
         lock.lock(); defer { lock.unlock() }
         if unreadable.contains(path) {
-            throw SchemaGraphError(code: .fileReadFailed, message: "unreadable")
+            throw DriftlessError(code: .fileReadFailed, message: "unreadable")
         }
         guard let text = files[path] else {
-            throw SchemaGraphError(code: .fileReadFailed, message: "missing")
+            throw DriftlessError(code: .fileReadFailed, message: "missing")
         }
         return text
     }
 
-    func listFiles(in directory: ProjectPath) throws(SchemaGraphError) -> [String] {
+    func listFiles(in directory: ProjectPath) throws(DriftlessError) -> [String] {
         lock.lock(); defer { lock.unlock() }
         let n = directory.components.count
         var names: [String] = []
@@ -80,7 +80,7 @@ final class FakeFileSystem: FileSystem, @unchecked Sendable {
                 if c.count == n + 1, !c[n].hasPrefix(".") { names.append(c[n]) }
             }
         }
-        if !exists { throw SchemaGraphError(code: .fileReadFailed, message: "no such directory") }
+        if !exists { throw DriftlessError(code: .fileReadFailed, message: "no such directory") }
         return names.sorted(by: scalarLess)
     }
 
@@ -89,13 +89,13 @@ final class FakeFileSystem: FileSystem, @unchecked Sendable {
         return files[path] != nil
     }
 
-    func writeText(_ text: String, to path: ProjectPath) throws(SchemaGraphError) {
+    func writeText(_ text: String, to path: ProjectPath) throws(DriftlessError) {
         lock.lock(); defer { lock.unlock() }
         writes += 1
         files[path] = text
     }
 
-    func removeFile(at path: ProjectPath) throws(SchemaGraphError) {
+    func removeFile(at path: ProjectPath) throws(DriftlessError) {
         lock.lock(); defer { lock.unlock() }
         writes += 1
         files[path] = nil

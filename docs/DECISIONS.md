@@ -35,7 +35,7 @@ Each entry records a non-obvious choice and the alternative that was rejected. S
 10. **`check` regenerates in memory and diffs against disk.** The task suggested a temp directory.
     - Rejected: writing to a temp directory. It is equivalent in result but slower, needs cleanup, and risks temp paths leaking into diagnostics. `generate` and `check` share one `GenerationPlan`, so they cannot diverge.
 
-11. **The diagram directory is owned by schemagraph.** Unknown files in it are removed by `generate` and reported by `check`.
+11. **The diagram directory is owned by driftless.** Unknown files in it are removed by `generate` and reported by `check`.
     - Rejected: leaving stale pages in place. Renamed or split pages would otherwise linger forever.
 
 12. **Diagrams use an in-house deterministic layered layout with integer geometry.**

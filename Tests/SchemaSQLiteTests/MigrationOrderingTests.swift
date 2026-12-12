@@ -4,8 +4,8 @@ import SchemaSQLite
 
 @Suite("MigrationOrdering")
 struct MigrationOrderingTests {
-    private func order(_ names: [String], origin: ProjectPath? = nil) -> Result<MigrationSet, SchemaGraphError> {
-        capture { () throws(SchemaGraphError) in
+    private func order(_ names: [String], origin: ProjectPath? = nil) -> Result<MigrationSet, DriftlessError> {
+        capture { () throws(DriftlessError) in
             try MigrationOrdering.order(names.map { file($0, "-- \($0)") }, database: "main", origin: origin)
         }
     }

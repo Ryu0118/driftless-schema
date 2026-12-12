@@ -34,7 +34,7 @@ public enum RulesParser {
     /// block, or a top-level `match` that is not `/databases/{x}/documents`.
     /// - Returns: Every `match` (including intermediate ones), in source order, except the
     ///   top-level `/databases/{x}/documents` match, which flattens to zero segments and is omitted.
-    public static func parse(_ source: String, file: ProjectPath) throws(SchemaGraphError) -> [RulesMatch] {
+    public static func parse(_ source: String, file: ProjectPath) throws(DriftlessError) -> [RulesMatch] {
         fatalError("unimplemented")
     }
 }
@@ -62,7 +62,7 @@ public enum RulesConsistencyChecker {
         schema: FirestoreSchema,
         file: ProjectPath,
         options: RulesCheckOptions = RulesCheckOptions()
-    ) -> [SchemaGraphError] {
+    ) -> [DriftlessError] {
         fatalError("unimplemented")
     }
 }

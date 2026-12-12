@@ -40,7 +40,7 @@ public struct SQLiteSchemaDeriver: Sendable {
     ///    `foreign_key_list`, and `sqlite_schema` (views, triggers) only - never raw `sql` text.
     /// 4. Exclude `sqlite_*`, `_cf_*`, `d1_migrations`, and `shadow` tables.
     /// 5. Validate FOREIGN KEY targets exist (`.foreignKeyDangling`).
-    public func derive(_ migrations: MigrationSet) throws(SchemaGraphError) -> DerivedDatabase {
+    public func derive(_ migrations: MigrationSet) throws(DriftlessError) -> DerivedDatabase {
         fatalError("unimplemented")
     }
 }

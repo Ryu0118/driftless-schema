@@ -74,22 +74,22 @@ final class FakeFileSystem: FileSystem, @unchecked Sendable {
     var removals: [String] { lock.lock(); defer { lock.unlock() }; return removeLog }
     func clearLogs() { lock.lock(); defer { lock.unlock() }; writeLog = []; removeLog = [] }
 
-    func readText(at path: ProjectPath) throws(SchemaGraphError) -> String {
+    func readText(at path: ProjectPath) throws(DriftlessError) -> String {
         let k = Self.key(path)
         lock.lock(); defer { lock.unlock() }
         guard let value = files[k], !unreadable.contains(k) else {
-            throw SchemaGraphError(code: .fileReadFailed, message: "cannot read \(k)", location: SourceLocation(file: k))
+            throw DriftlessError(code: .fileReadFailed, message: "cannot read \(k)", location: SourceLocation(file: k))
         }
         return value
     }
 
-    func listFiles(in directory: ProjectPath) throws(SchemaGraphError) -> [String] {
+    func listFiles(in directory: ProjectPath) throws(DriftlessError) -> [String] {
         let dir = Self.key(directory)
         lock.lock(); defer { lock.unlock() }
         let prefix = dir.isEmpty ? "" : dir + "/"
         let below = files.keys.filter { $0.hasPrefix(prefix) }
         guard dir.isEmpty || !below.isEmpty else {
-            throw SchemaGraphError(code: .fileReadFailed, message: "no directory \(dir)", location: SourceLocation(file: dir))
+            throw DriftlessError(code: .fileReadFailed, message: "no directory \(dir)", location: SourceLocation(file: dir))
         }
         let names = below
             .map { String($0.dropFirst(prefix.count)) }
@@ -102,21 +102,21 @@ final class FakeFileSystem: FileSystem, @unchecked Sendable {
         return files[Self.key(path)] != nil
     }
 
-    func writeText(_ text: String, to path: ProjectPath) throws(SchemaGraphError) {
+    func writeText(_ text: String, to path: ProjectPath) throws(DriftlessError) {
         let k = Self.key(path)
         lock.lock(); defer { lock.unlock() }
         if unwritable.contains(k) {
-            throw SchemaGraphError(code: .fileWriteFailed, message: "cannot write \(k)", location: SourceLocation(file: k))
+            throw DriftlessError(code: .fileWriteFailed, message: "cannot write \(k)", location: SourceLocation(file: k))
         }
         files[k] = text
         writeLog.append(k)
     }
 
-    func removeFile(at path: ProjectPath) throws(SchemaGraphError) {
+    func removeFile(at path: ProjectPath) throws(DriftlessError) {
         let k = Self.key(path)
         lock.lock(); defer { lock.unlock() }
         if unwritable.contains(k) {
-            throw SchemaGraphError(code: .fileWriteFailed, message: "cannot remove \(k)", location: SourceLocation(file: k))
+            throw DriftlessError(code: .fileWriteFailed, message: "cannot remove \(k)", location: SourceLocation(file: k))
         }
         files[k] = nil
         removeLog.append(k)
@@ -133,15 +133,15 @@ final class FakeProcessRunner: ProcessRunning, @unchecked Sendable {
 
     private let lock = NSLock()
     private var recorded: [Call] = []
-    private let handler: @Sendable ([String], ProjectPath) throws(SchemaGraphError) -> ProcessOutput
+    private let handler: @Sendable ([String], ProjectPath) throws(DriftlessError) -> ProcessOutput
 
-    init(_ handler: @escaping @Sendable ([String], ProjectPath) throws(SchemaGraphError) -> ProcessOutput) {
+    init(_ handler: @escaping @Sendable ([String], ProjectPath) throws(DriftlessError) -> ProcessOutput) {
         self.handler = handler
     }
 
     var calls: [Call] { lock.lock(); defer { lock.unlock() }; return recorded }
 
-    func run(_ arguments: [String], workingDirectory: ProjectPath) throws(SchemaGraphError) -> ProcessOutput {
+    func run(_ arguments: [String], workingDirectory: ProjectPath) throws(DriftlessError) -> ProcessOutput {
         lock.lock()
         recorded.append(Call(arguments: arguments, workingDirectory: workingDirectory))
         lock.unlock()
@@ -285,7 +285,7 @@ enum Example {
 
     static func makeFS(config: String = configModelOnly) -> FakeFileSystem {
         let fs = FakeFileSystem()
-        fs.set("schemagraph.yml", config)
+        fs.set("driftless.yml", config)
         fs.set("db/main/migrations/0001_init.sql", init0001)
         fs.set("db/main/migrations/0002_comments.sql", comments0002)
         fs.set("schema/relations.yml", relations)
@@ -294,10 +294,10 @@ enum Example {
         return fs
     }
 
-    /// Loads the config stored in `schemagraph.yml` of `fs`.
+    /// Loads the config stored in `driftless.yml` of `fs`.
     static func load(_ fs: FakeFileSystem, runner: (any ProcessRunning)? = nil) throws -> (Pipeline, ProjectConfig) {
         let pipeline = Pipeline(fileSystem: fs, processRunner: runner)
-        let config = try pipeline.loadConfig(at: path("schemagraph.yml"))
+        let config = try pipeline.loadConfig(at: path("driftless.yml"))
         return (pipeline, config)
     }
 }

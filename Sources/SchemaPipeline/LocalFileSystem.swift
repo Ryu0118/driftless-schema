@@ -7,11 +7,11 @@ public struct LocalFileSystem: FileSystem {
         fatalError("unimplemented")
     }
 
-    public func readText(at path: ProjectPath) throws(SchemaGraphError) -> String {
+    public func readText(at path: ProjectPath) throws(DriftlessError) -> String {
         fatalError("unimplemented")
     }
 
-    public func listFiles(in directory: ProjectPath) throws(SchemaGraphError) -> [String] {
+    public func listFiles(in directory: ProjectPath) throws(DriftlessError) -> [String] {
         fatalError("unimplemented")
     }
 
@@ -19,11 +19,11 @@ public struct LocalFileSystem: FileSystem {
         fatalError("unimplemented")
     }
 
-    public func writeText(_ text: String, to path: ProjectPath) throws(SchemaGraphError) {
+    public func writeText(_ text: String, to path: ProjectPath) throws(DriftlessError) {
         fatalError("unimplemented")
     }
 
-    public func removeFile(at path: ProjectPath) throws(SchemaGraphError) {
+    public func removeFile(at path: ProjectPath) throws(DriftlessError) {
         fatalError("unimplemented")
     }
 }
@@ -34,7 +34,7 @@ public struct LocalProcessRunner: ProcessRunning {
         fatalError("unimplemented")
     }
 
-    public func run(_ arguments: [String], workingDirectory: ProjectPath) throws(SchemaGraphError) -> ProcessOutput {
+    public func run(_ arguments: [String], workingDirectory: ProjectPath) throws(DriftlessError) -> ProcessOutput {
         fatalError("unimplemented")
     }
 }

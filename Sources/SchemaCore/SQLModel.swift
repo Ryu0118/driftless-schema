@@ -1,6 +1,6 @@
 /// One SQLite database (one migration set or one Drizzle export) after introspection.
 public struct SQLDatabase: Sendable, Hashable, Codable {
-    /// Logical database name from `schemagraph.yml` (`[a-z][a-z0-9_]*`).
+    /// Logical database name from `driftless.yml` (`[a-z][a-z0-9_]*`).
     public var name: String
     /// Sorted by `name`.
     public var tables: [SQLTable]
@@ -152,7 +152,7 @@ public struct SQLTableReference: Sendable, Hashable, Codable, Comparable, Custom
     }
 
     /// Parses `database.table`. Throws `.configInvalidValue` if the shape is wrong.
-    public init(parsing text: String, location: SourceLocation?) throws(SchemaGraphError) {
+    public init(parsing text: String, location: SourceLocation?) throws(DriftlessError) {
         fatalError("unimplemented")
     }
 
@@ -178,7 +178,7 @@ public struct SQLColumnReference: Sendable, Hashable, Codable, Comparable, Custo
     }
 
     /// Parses `database.table.column` (exactly three non-empty dot-separated parts).
-    public init(parsing text: String, location: SourceLocation?) throws(SchemaGraphError) {
+    public init(parsing text: String, location: SourceLocation?) throws(DriftlessError) {
         fatalError("unimplemented")
     }
 

@@ -1,11 +1,11 @@
 import ArgumentParser
 
 /// Entry point. All logic lives in `SchemaPipeline`; this target only parses arguments,
-/// prints diagnostics to stderr, and maps results to `SchemaGraphExitCode`.
+/// prints diagnostics to stderr, and maps results to `DriftlessExitCode`.
 @main
-struct SchemaGraphCommand: ParsableCommand {
+struct DriftlessCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
-        commandName: "schemagraph",
+        commandName: "driftless",
         abstract: "Derive a canonical model, typed accessors, and ER diagrams from schema definitions.",
         subcommands: [Generate.self, Check.self, Render.self, Validate.self]
     )
@@ -13,11 +13,11 @@ struct SchemaGraphCommand: ParsableCommand {
 
 /// Options shared by every subcommand.
 struct GlobalOptions: ParsableArguments {
-    @Option(name: .shortAndLong, help: "Path to schemagraph.yml. Its directory is the project root.")
-    var config: String = "schemagraph.yml"
+    @Option(name: .shortAndLong, help: "Path to driftless.yml. Its directory is the project root.")
+    var config: String = "driftless.yml"
 }
 
-extension SchemaGraphCommand {
+extension DriftlessCommand {
     struct Generate: ParsableCommand {
         static let configuration = CommandConfiguration(abstract: "Write the model, accessors, and diagrams.")
 

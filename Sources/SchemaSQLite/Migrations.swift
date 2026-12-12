@@ -37,7 +37,7 @@ public enum MigrationOrdering {
     /// - `.migrationOrderAmbiguous` if byte order and numeric-prefix order disagree
     ///   (`9_a.sql`, `10_b.sql`). Files without a numeric prefix are ambiguous when mixed with
     ///   prefixed files.
-    public static func order(_ files: [MigrationFile], database: String, origin: ProjectPath?) throws(SchemaGraphError) -> MigrationSet {
+    public static func order(_ files: [MigrationFile], database: String, origin: ProjectPath?) throws(DriftlessError) -> MigrationSet {
         fatalError("unimplemented")
     }
 }

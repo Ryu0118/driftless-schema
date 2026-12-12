@@ -1,4 +1,4 @@
-# schemagraph
+# driftless
 
 Swift package that derives typed accessors, a canonical model, and ER diagrams
 from schema definitions (SQLite/D1 migrations, Firestore, Drizzle). Output must

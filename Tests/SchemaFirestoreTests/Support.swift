@@ -20,7 +20,7 @@ func parseSchema(_ yaml: String) throws -> FirestoreSchema {
 }
 
 /// Returns the diagnostics thrown by the parser, or `[]` when parsing succeeded.
-func parseErrors(_ yaml: String) throws -> [SchemaGraphError] {
+func parseErrors(_ yaml: String) throws -> [DriftlessError] {
     do {
         _ = try FirestoreSchemaParser.parse(yaml: yaml, file: try schemaPath())
         return []
@@ -29,7 +29,7 @@ func parseErrors(_ yaml: String) throws -> [SchemaGraphError] {
     }
 }
 
-func codes(_ errors: [SchemaGraphError]) -> [ErrorCode] { errors.map(\.code) }
+func codes(_ errors: [DriftlessError]) -> [ErrorCode] { errors.map(\.code) }
 
 func parseRules(_ source: String) throws -> [RulesMatch] {
     try RulesParser.parse(source, file: try rulesPath())
@@ -39,7 +39,7 @@ func rulesErrorCode(_ source: String) throws -> ErrorCode? {
     do {
         _ = try RulesParser.parse(source, file: try rulesPath())
         return nil
-    } catch let error as SchemaGraphError {
+    } catch let error as DriftlessError {
         #expect(error.location?.file == rulesFile)
         return error.code
     }
@@ -75,7 +75,7 @@ func col(
 
 func check(
     _ matches: [RulesMatch], _ schema: FirestoreSchema, allowCatchAll: Bool = false
-) throws -> [SchemaGraphError] {
+) throws -> [DriftlessError] {
     RulesConsistencyChecker.check(
         matches: matches, schema: schema, file: try rulesPath(),
         options: RulesCheckOptions(allowCatchAll: allowCatchAll))

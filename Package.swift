@@ -1,12 +1,12 @@
 // swift-tools-version: 6.0
 //
-// schemagraph: derive a canonical model, typed accessors, and ER diagrams from
+// driftless: derive a canonical model, typed accessors, and ER diagrams from
 // schema definitions (SQLite / Cloudflare D1 migrations, Drizzle exports,
 // Firestore schema YAML). See SPEC.md.
 //
 // Dependency policy (see docs/DECISIONS.md):
-// - swift-argument-parser: CLI parsing for the thin `schemagraph` executable only.
-// - Yams: YAML decoding for schemagraph.yml, relations.yml and firestore-schema.yml.
+// - swift-argument-parser: CLI parsing for the thin `driftless` executable only.
+// - Yams: YAML decoding for driftless.yml, relations.yml and firestore-schema.yml.
 // - SQLite: the system library (`SQLite3` module on Apple platforms, `CSQLite`
 //   system-library target on Linux).
 
@@ -18,12 +18,12 @@ let swiftSettings: [SwiftSetting] = [
 ]
 
 let package = Package(
-    name: "schemagraph",
+    name: "driftless",
     platforms: [
         .macOS(.v13),
     ],
     products: [
-        .executable(name: "schemagraph", targets: ["schemagraph"]),
+        .executable(name: "driftless", targets: ["driftless"]),
         .library(name: "SchemaCore", targets: ["SchemaCore"]),
         .library(name: "SchemaSQLite", targets: ["SchemaSQLite"]),
         .library(name: "SchemaFirestore", targets: ["SchemaFirestore"]),
@@ -97,7 +97,7 @@ let package = Package(
             swiftSettings: swiftSettings
         ),
         .executableTarget(
-            name: "schemagraph",
+            name: "driftless",
             dependencies: [
                 "SchemaPipeline",
                 "SchemaCore",

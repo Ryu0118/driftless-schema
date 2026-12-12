@@ -19,13 +19,13 @@ public struct GenerationScope: OptionSet, Sendable, Hashable {
 }
 
 /// CLI exit codes. Part of the public contract.
-public enum SchemaGraphExitCode: Int32, Sendable {
+public enum DriftlessExitCode: Int32, Sendable {
     case success = 0
     /// `check` found drift.
     case drift = 1
     /// Inputs are invalid (schema, relations, rules, codegen collisions, migrations).
     case invalidInput = 2
-    /// `schemagraph.yml` is missing or invalid.
+    /// `driftless.yml` is missing or invalid.
     case invalidConfig = 3
     /// Environment problem: I/O failure, unsupported SQLite, external command failure.
     case environment = 4
@@ -34,7 +34,7 @@ public enum SchemaGraphExitCode: Int32, Sendable {
     /// Maps diagnostics to an exit code: any `config-*` or `path-outside-project` -> `.invalidConfig`;
     /// else any `file-*`, `sqlite-version-unsupported`, `external-command-*` -> `.environment`;
     /// else `.invalidInput`.
-    public static func forDiagnostics(_ diagnostics: Diagnostics) -> SchemaGraphExitCode {
+    public static func forDiagnostics(_ diagnostics: Diagnostics) -> DriftlessExitCode {
         fatalError("unimplemented")
     }
 }

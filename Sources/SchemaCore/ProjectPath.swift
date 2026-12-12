@@ -1,4 +1,4 @@
-/// A normalized path relative to the project root (the directory containing `schemagraph.yml`).
+/// A normalized path relative to the project root (the directory containing `driftless.yml`).
 ///
 /// Invariants: forward slashes only, no empty / `.` / `..` components, not absolute,
 /// no trailing slash. The root itself is represented by the empty component list.
@@ -11,7 +11,7 @@ public struct ProjectPath: Sendable, Hashable, Codable, Comparable, CustomString
     /// Accepts `a/b`, `./a/b`, `a//b/`, `a/./b`, and `a/x/../b` (normalized to `a/b`).
     /// Throws `.pathOutsideProject` for absolute paths (`/x`, `C:\x`, `~/x`), for any `..`
     /// that escapes the root, and for paths containing `\`. `"."` and `""` denote the root.
-    public init(_ raw: String) throws(SchemaGraphError) {
+    public init(_ raw: String) throws(DriftlessError) {
         fatalError("unimplemented")
     }
 
@@ -36,7 +36,7 @@ public struct ProjectPath: Sendable, Hashable, Codable, Comparable, CustomString
     }
 
     /// Appends a relative path (which is itself normalized). Throws if the result escapes the root.
-    public func appending(_ relative: String) throws(SchemaGraphError) -> ProjectPath {
+    public func appending(_ relative: String) throws(DriftlessError) -> ProjectPath {
         fatalError("unimplemented")
     }
 

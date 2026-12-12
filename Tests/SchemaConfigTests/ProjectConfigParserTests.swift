@@ -209,7 +209,7 @@ struct ProjectConfigParserTests {
 
     // kills: paths prefixed with the config file's directory (paths are relative to the config's own directory)
     @Test func pathsAreNotPrefixedWithConfigDirectory() throws {
-        let config = try configOK(minimal, file: "sub/dir/schemagraph.yml")
+        let config = try configOK(minimal, file: "sub/dir/driftless.yml")
         #expect(config.outputs.model == pp("generated/schema.json"))
     }
 
@@ -232,7 +232,7 @@ struct ProjectConfigParserTests {
     func invalidPathsAreRejectedInEverySlot(slot: (lines: [String], line: Int), bad: String) throws {
         let diagnostics = try configFailure(substitute(slot.lines, "PATH", bad))
         #expect(diagnostics.errors.map(\.code) == [.pathOutsideProject])
-        #expect(diagnostics.errors.first?.location == SourceLocation(file: "schemagraph.yml", line: slot.line))
+        #expect(diagnostics.errors.first?.location == SourceLocation(file: "driftless.yml", line: slot.line))
     }
 
     // MARK: Version
@@ -242,7 +242,7 @@ struct ProjectConfigParserTests {
     func unsupportedVersionIsRejected(version: String) throws {
         let diagnostics = try configFailure(["version: \(version)", "outputs:", "  model: a.json"])
         #expect(diagnostics.errors.map(\.code) == [.configUnsupportedVersion])
-        #expect(diagnostics.errors.first?.location == SourceLocation(file: "schemagraph.yml", line: 1))
+        #expect(diagnostics.errors.first?.location == SourceLocation(file: "driftless.yml", line: 1))
     }
 
     // MARK: Unknown / missing keys
@@ -262,7 +262,7 @@ struct ProjectConfigParserTests {
     func unknownKeysAreRejectedAtTheirLine(testCase: (lines: [String], line: Int)) throws {
         let diagnostics = try configFailure(testCase.lines)
         #expect(diagnostics.errors.map(\.code) == [.configUnknownKey])
-        #expect(diagnostics.errors.first?.location == SourceLocation(file: "schemagraph.yml", line: testCase.line))
+        #expect(diagnostics.errors.first?.location == SourceLocation(file: "driftless.yml", line: testCase.line))
     }
 
     static let missingKeyCases: [[String]] = [
@@ -279,16 +279,16 @@ struct ProjectConfigParserTests {
     func missingRequiredKeysAreRejected(lines: [String]) throws {
         let diagnostics = try configFailure(lines)
         #expect(diagnostics.errors.map(\.code) == [.configMissingKey])
-        #expect(diagnostics.errors.first?.location?.file == "schemagraph.yml")
+        #expect(diagnostics.errors.first?.location?.file == "driftless.yml")
     }
 
     // MARK: Invalid YAML
 
     // kills: malformed YAML surfacing as a crash or a different code, or losing the file in the location
     @Test func malformedYAMLIsReportedWithFile() throws {
-        let diagnostics = try configFailure(["version: [1", "outputs: {"], file: "sub/schemagraph.yml")
+        let diagnostics = try configFailure(["version: [1", "outputs: {"], file: "sub/driftless.yml")
         #expect(diagnostics.errors.map(\.code) == [.configInvalidYAML])
-        #expect(diagnostics.errors.first?.location?.file == "sub/schemagraph.yml")
+        #expect(diagnostics.errors.first?.location?.file == "sub/driftless.yml")
     }
 
     // MARK: Database names
@@ -298,7 +298,7 @@ struct ProjectConfigParserTests {
     func invalidDatabaseNamesAreRejected(name: String) throws {
         let diagnostics = try configFailure(["version: 1", "databases:", "  - name: \"\(name)\"", "    migrations: db", "outputs:", "  model: a.json"])
         #expect(diagnostics.errors.map(\.code) == [.configInvalidValue])
-        #expect(diagnostics.errors.first?.location == SourceLocation(file: "schemagraph.yml", line: 3))
+        #expect(diagnostics.errors.first?.location == SourceLocation(file: "driftless.yml", line: 3))
     }
 
     // kills: name pattern too strict (single letter, digits and underscores after the first char)
@@ -318,7 +318,7 @@ struct ProjectConfigParserTests {
             "outputs:", "  model: a.json",
         ])
         #expect(diagnostics.errors.map(\.code) == [.configDuplicateDatabase])
-        #expect(diagnostics.errors.first?.location?.file == "schemagraph.yml")
+        #expect(diagnostics.errors.first?.location?.file == "driftless.yml")
         #expect(diagnostics.errors.first?.location?.line != nil)
     }
 
@@ -336,7 +336,7 @@ struct ProjectConfigParserTests {
     func maxNodesPerPageOutsideRangeIsRejected(value: String) throws {
         let diagnostics = try configFailure(["version: 1", "outputs:", "  diagrams:", "    directory: d", "    maxNodesPerPage: \(value)"])
         #expect(diagnostics.errors.map(\.code) == [.configInvalidValue])
-        #expect(diagnostics.errors.first?.location == SourceLocation(file: "schemagraph.yml", line: 5))
+        #expect(diagnostics.errors.first?.location == SourceLocation(file: "driftless.yml", line: 5))
     }
 
     // MARK: include scopes
@@ -351,7 +351,7 @@ struct ProjectConfigParserTests {
             "outputs:", "  \(key):", "    - path: a.out", "      include: \(include)",
         ])
         #expect(diagnostics.errors.map(\.code) == [.configInvalidValue])
-        #expect(diagnostics.errors.first?.location == SourceLocation(file: "schemagraph.yml", line: 8))
+        #expect(diagnostics.errors.first?.location == SourceLocation(file: "driftless.yml", line: 8))
     }
 
     // kills: valid `sql:<db>` rejected
@@ -375,7 +375,7 @@ struct ProjectConfigParserTests {
     func invalidSwiftAccessLevelIsRejected(raw: String) throws {
         let diagnostics = try configFailure(["version: 1", "firestore:", "  schema: f.yml", "outputs:", "  swift:", "    - path: a.swift", "      access: \(raw)", "      include: [firestore]"])
         #expect(diagnostics.errors.map(\.code) == [.configInvalidValue])
-        #expect(diagnostics.errors.first?.location == SourceLocation(file: "schemagraph.yml", line: 7))
+        #expect(diagnostics.errors.first?.location == SourceLocation(file: "driftless.yml", line: 7))
     }
 
     // MARK: Output paths
@@ -447,7 +447,7 @@ struct ProjectConfigParserTests {
             "outputs:", "  model: m.json",
         ])
         #expect(diagnostics.errors.map(\.code) == [.configInvalidValue])
-        #expect(diagnostics.errors.first?.location == SourceLocation(file: "schemagraph.yml", line: 6))
+        #expect(diagnostics.errors.first?.location == SourceLocation(file: "driftless.yml", line: 6))
     }
 
     // kills: allowCatchAll read from a truthy non-boolean, or ignored when true
@@ -457,7 +457,7 @@ struct ProjectConfigParserTests {
         for bad in ["1", "\"maybe\"", "\"true\""] {
             let diagnostics = try configFailure(["version: 1", "firestore:", "  schema: f.yml", "  allowCatchAll: \(bad)", "outputs:", "  model: m.json"])
             #expect(diagnostics.errors.map(\.code) == [.configInvalidValue])
-            #expect(diagnostics.errors.first?.location == SourceLocation(file: "schemagraph.yml", line: 4))
+            #expect(diagnostics.errors.first?.location == SourceLocation(file: "driftless.yml", line: 4))
         }
     }
 
@@ -477,7 +477,7 @@ struct ProjectConfigParserTests {
             "outputs:", "  diagrams:", "    directory: d", "    groups:", "      main:", "        \"\(name)\": [posts]",
         ])
         #expect(diagnostics.errors.map(\.code) == [.configInvalidValue])
-        #expect(diagnostics.errors.first?.location == SourceLocation(file: "schemagraph.yml", line: 10))
+        #expect(diagnostics.errors.first?.location == SourceLocation(file: "driftless.yml", line: 10))
     }
 
     // MARK: Aggregation

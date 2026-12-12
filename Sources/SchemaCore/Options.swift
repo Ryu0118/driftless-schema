@@ -2,7 +2,7 @@
 public enum AccessorScope: Sendable, Hashable, Codable, Comparable {
     /// The Firestore tree.
     case firestore
-    /// One SQL database by name (`sql:<name>` in schemagraph.yml).
+    /// One SQL database by name (`sql:<name>` in driftless.yml).
     case sql(database: String)
 
     /// `firestore` first, then SQL scopes by database name.
@@ -67,7 +67,7 @@ public struct DiagramGroup: Sendable, Hashable, Codable {
 
 /// Diagram output options.
 public struct DiagramOptions: Sendable, Hashable, Codable {
-    /// Owned output directory: schemagraph writes `index.html` and one file per page here and
+    /// Owned output directory: driftless writes `index.html` and one file per page here and
     /// removes any other file in it.
     public var directory: ProjectPath
     /// Maximum boxes per page (default 10, allowed 2...40).

@@ -1,8 +1,8 @@
 import Testing
 import SchemaCore
 
-private func err(_ code: ErrorCode, _ message: String = "m", _ location: SourceLocation? = nil) -> SchemaGraphError {
-    SchemaGraphError(code: code, message: message, location: location)
+private func err(_ code: ErrorCode, _ message: String = "m", _ location: SourceLocation? = nil) -> DriftlessError {
+    DriftlessError(code: code, message: message, location: location)
 }
 
 @Suite struct ErrorsTests {

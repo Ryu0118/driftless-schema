@@ -3,8 +3,8 @@ import SchemaCore
 import SchemaSQLite
 
 /// Runs `body` and returns the typed error it throws, or `nil` when it succeeds.
-func thrownError<T>(_ body: () throws(SchemaGraphError) -> T) -> SchemaGraphError? {
-    do throws(SchemaGraphError) {
+func thrownError<T>(_ body: () throws(DriftlessError) -> T) -> DriftlessError? {
+    do throws(DriftlessError) {
         _ = try body()
         return nil
     } catch {
@@ -13,8 +13,8 @@ func thrownError<T>(_ body: () throws(SchemaGraphError) -> T) -> SchemaGraphErro
 }
 
 /// Runs `body`, returning either the value or the typed error.
-func capture<T>(_ body: () throws(SchemaGraphError) -> T) -> Result<T, SchemaGraphError> {
-    do throws(SchemaGraphError) {
+func capture<T>(_ body: () throws(DriftlessError) -> T) -> Result<T, DriftlessError> {
+    do throws(DriftlessError) {
         return .success(try body())
     } catch {
         return .failure(error)
@@ -30,19 +30,19 @@ func migrationSet(_ files: [MigrationFile], database: String = "main") -> Migrat
 }
 
 /// Derives a database from `files` applied in the given order (no re-ordering).
-func derive(_ files: [MigrationFile], database: String = "main") throws(SchemaGraphError) -> DerivedDatabase {
+func derive(_ files: [MigrationFile], database: String = "main") throws(DriftlessError) -> DerivedDatabase {
     try SQLiteSchemaDeriver().derive(migrationSet(files, database: database))
 }
 
-func derive(_ sql: String) throws(SchemaGraphError) -> DerivedDatabase {
+func derive(_ sql: String) throws(DriftlessError) -> DerivedDatabase {
     try derive([file("0001_init.sql", sql)])
 }
 
-func deriveError(_ files: [MigrationFile]) -> SchemaGraphError? {
-    thrownError { () throws(SchemaGraphError) in try derive(files) }
+func deriveError(_ files: [MigrationFile]) -> DriftlessError? {
+    thrownError { () throws(DriftlessError) in try derive(files) }
 }
 
-func deriveError(_ sql: String) -> SchemaGraphError? {
+func deriveError(_ sql: String) -> DriftlessError? {
     deriveError([file("0001_init.sql", sql)])
 }
 
@@ -64,9 +64,9 @@ func sqlRelation(
 final class FakeRunner: ProcessRunning, @unchecked Sendable {
     private let lock = NSLock()
     private var recorded: [(arguments: [String], directory: ProjectPath)] = []
-    private let result: Result<ProcessOutput, SchemaGraphError>
+    private let result: Result<ProcessOutput, DriftlessError>
 
-    init(_ result: Result<ProcessOutput, SchemaGraphError>) {
+    init(_ result: Result<ProcessOutput, DriftlessError>) {
         self.result = result
     }
 
@@ -80,7 +80,7 @@ final class FakeRunner: ProcessRunning, @unchecked Sendable {
         return recorded
     }
 
-    func run(_ arguments: [String], workingDirectory: ProjectPath) throws(SchemaGraphError) -> ProcessOutput {
+    func run(_ arguments: [String], workingDirectory: ProjectPath) throws(DriftlessError) -> ProcessOutput {
         lock.lock()
         recorded.append((arguments, workingDirectory))
         lock.unlock()

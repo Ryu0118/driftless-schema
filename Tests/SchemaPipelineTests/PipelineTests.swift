@@ -24,48 +24,48 @@ struct LoadConfigTests {
     @Test func missingConfigIsExitThree() throws {
         let fs = FakeFileSystem()
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("schemagraph.yml")) })
-        #expect(SchemaGraphExitCode.forDiagnostics(diagnostics) == .invalidConfig)
-        #expect(diagnostics.errors.allSatisfy { $0.location?.file == "schemagraph.yml" })
+        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
+        #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidConfig)
+        #expect(diagnostics.errors.allSatisfy { $0.location?.file == "driftless.yml" })
     }
 
     // kills: invalid YAML not reported with config-invalid-yaml at the config file
     @Test func invalidYAMLReportsCodeAndFile() throws {
         let fs = FakeFileSystem()
-        fs.set("schemagraph.yml", "version: 1\ndatabases: [unclosed\n")
+        fs.set("driftless.yml", "version: 1\ndatabases: [unclosed\n")
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("schemagraph.yml")) })
+        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
         #expect(codes(diagnostics) == [.configInvalidYAML])
-        #expect(diagnostics.errors.first?.location?.file == "schemagraph.yml")
-        #expect(SchemaGraphExitCode.forDiagnostics(diagnostics) == .invalidConfig)
+        #expect(diagnostics.errors.first?.location?.file == "driftless.yml")
+        #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidConfig)
     }
 
     // kills: unknown key silently ignored
     @Test func unknownKeyIsRejected() throws {
         let fs = FakeFileSystem()
-        fs.set("schemagraph.yml", "version: 1\nsurprise: true\n")
+        fs.set("driftless.yml", "version: 1\nsurprise: true\n")
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("schemagraph.yml")) })
+        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
         #expect(codes(diagnostics) == [.configUnknownKey])
-        #expect(diagnostics.errors.first?.location?.file == "schemagraph.yml")
+        #expect(diagnostics.errors.first?.location?.file == "driftless.yml")
     }
 
     // kills: unsupported versions accepted
     @Test(arguments: [0, 2, -1])
     func unsupportedVersionIsRejected(version: Int) throws {
         let fs = FakeFileSystem()
-        fs.set("schemagraph.yml", "version: \(version)\n")
+        fs.set("driftless.yml", "version: \(version)\n")
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("schemagraph.yml")) })
+        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
         #expect(codes(diagnostics) == [.configUnsupportedVersion])
     }
 
     // kills: version key not required
     @Test func missingVersionIsRejected() throws {
         let fs = FakeFileSystem()
-        fs.set("schemagraph.yml", "outputs:\n  model: generated/schema.json\n")
+        fs.set("driftless.yml", "outputs:\n  model: generated/schema.json\n")
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("schemagraph.yml")) })
+        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
         #expect(codes(diagnostics).contains(.configMissingKey))
     }
 
@@ -73,17 +73,17 @@ struct LoadConfigTests {
     @Test(arguments: ["../outside/schema.json", "/etc/schema.json"])
     func outputPathOutsideProjectIsExitThree(output: String) throws {
         let fs = FakeFileSystem()
-        fs.set("schemagraph.yml", "version: 1\noutputs:\n  model: \(output)\n")
+        fs.set("driftless.yml", "version: 1\noutputs:\n  model: \(output)\n")
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("schemagraph.yml")) })
+        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
         #expect(codes(diagnostics) == [.pathOutsideProject])
-        #expect(SchemaGraphExitCode.forDiagnostics(diagnostics) == .invalidConfig)
+        #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidConfig)
     }
 
     // kills: duplicate database names accepted
     @Test func duplicateDatabaseNames() throws {
         let fs = FakeFileSystem()
-        fs.set("schemagraph.yml", """
+        fs.set("driftless.yml", """
         version: 1
         databases:
           - name: main
@@ -93,14 +93,14 @@ struct LoadConfigTests {
 
         """)
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("schemagraph.yml")) })
+        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
         #expect(codes(diagnostics) == [.configDuplicateDatabase])
     }
 
     // kills: two outputs sharing one path accepted (one would silently overwrite the other)
     @Test func duplicateOutputPaths() throws {
         let fs = FakeFileSystem()
-        fs.set("schemagraph.yml", """
+        fs.set("driftless.yml", """
         version: 1
         outputs:
           model: generated/x.txt
@@ -110,7 +110,7 @@ struct LoadConfigTests {
 
         """)
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("schemagraph.yml")) })
+        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
         #expect(codes(diagnostics).contains(.configDuplicateOutputPath))
     }
 }
@@ -200,7 +200,7 @@ struct BuildModelTests {
                 fs.set("db/\(name)/0001.sql", "CREATE TABLE \(name)_t (id INTEGER PRIMARY KEY);\n")
             }
             yaml += "outputs:\n  model: generated/schema.json\n"
-            fs.set("schemagraph.yml", yaml)
+            fs.set("driftless.yml", yaml)
             return fs
         }
         let f1 = fs(order: ["beta", "alpha"]), f2 = fs(order: ["alpha", "beta"])
@@ -217,7 +217,7 @@ struct BuildModelTests {
     // kills: empty project (no databases, no firestore) failing or emitting wrong empties
     @Test func emptyProjectModel() throws {
         let fs = FakeFileSystem()
-        fs.set("schemagraph.yml", "version: 1\noutputs:\n  model: generated/schema.json\n")
+        fs.set("driftless.yml", "version: 1\noutputs:\n  model: generated/schema.json\n")
         let (pipeline, config) = try Example.load(fs)
         let text = try pipeline.buildModel(config: config).modelJSONText()
         #expect(text == "{\n  \"databases\": [],\n  \"firestore\": null,\n  \"formatVersion\": 1,\n  \"relations\": []\n}\n")
@@ -274,7 +274,7 @@ struct BuildModelTests {
         let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
         #expect(codes(diagnostics) == [.relationUnknownColumn])
         #expect(diagnostics.errors.first?.location?.file == "schema/relations.yml")
-        #expect(SchemaGraphExitCode.forDiagnostics(diagnostics) == .invalidInput)
+        #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidInput)
     }
 
     // kills: identifier comparison made case-insensitive for relation endpoints
@@ -339,7 +339,7 @@ struct BuildModelTests {
         let (pipeline, config) = try Example.load(fs)
         let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
         #expect(codes(diagnostics).contains(.foreignKeyDangling))
-        #expect(SchemaGraphExitCode.forDiagnostics(diagnostics) == .invalidInput)
+        #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidInput)
     }
 
     // MARK: migration directory problems
@@ -355,7 +355,7 @@ struct BuildModelTests {
         let (pipeline, config) = try Example.load(fs)
         let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
         #expect(codes(diagnostics).contains(.migrationDirectoryEmpty))
-        #expect(SchemaGraphExitCode.forDiagnostics(diagnostics) == .invalidInput)
+        #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidInput)
     }
 
     // kills: numeric-prefix duplicates (001_ vs 1_) accepted
@@ -391,7 +391,7 @@ struct BuildModelTests {
         let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
         let error = try #require(diagnostics.errors.first { $0.code == .migrationFailed })
         #expect(error.location?.file == "db/main/migrations/0002_comments.sql")
-        #expect(SchemaGraphExitCode.forDiagnostics(diagnostics) == .invalidInput)
+        #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidInput)
     }
 
     // kills: non-UTF-8 / unreadable migration reported as invalid input (2) instead of environment (4)
@@ -401,7 +401,7 @@ struct BuildModelTests {
         let (pipeline, config) = try Example.load(fs)
         let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
         #expect(codes(diagnostics).contains(.fileReadFailed))
-        #expect(SchemaGraphExitCode.forDiagnostics(diagnostics) == .environment)
+        #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .environment)
     }
 
     // kills: missing migration directory / overlay file tolerated or located at the wrong file
@@ -412,7 +412,7 @@ struct BuildModelTests {
         let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
         #expect(codes(diagnostics) == [.fileReadFailed])
         #expect(diagnostics.errors.first?.location?.file == "schema/relations.yml")
-        #expect(SchemaGraphExitCode.forDiagnostics(diagnostics) == .environment)
+        #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .environment)
     }
 
     // MARK: collecting across sources
@@ -450,7 +450,7 @@ struct BuildModelTests {
         let (pipeline, config) = try Example.load(fs)
         let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
         #expect(codes(diagnostics).isSuperset(of: [.fileReadFailed, .firestoreInvalidYAML]))
-        #expect(SchemaGraphExitCode.forDiagnostics(diagnostics) == .environment)
+        #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .environment)
     }
 
     // MARK: Firestore and rules through the pipeline
@@ -472,7 +472,7 @@ struct BuildModelTests {
         let (pipeline, config) = try Example.load(fs)
         let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
         #expect(codes(diagnostics).contains(.rulesClientCollectionUncovered))
-        #expect(SchemaGraphExitCode.forDiagnostics(diagnostics) == .invalidInput)
+        #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidInput)
     }
 
     // kills: server collection exposed to clients not flagged

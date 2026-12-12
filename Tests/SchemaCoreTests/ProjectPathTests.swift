@@ -53,7 +53,7 @@ private let appendRejectCases: [(String, String)] = [("a", "../.."), ("a/b", "..
     // kills: escaping the root or absolute / Windows / home paths accepted; wrong error code
     @Test(arguments: rejectCases)
     func rejects(raw: String) {
-        let error = failure { () throws(SchemaGraphError) -> ProjectPath in try ProjectPath(raw) }
+        let error = failure { () throws(DriftlessError) -> ProjectPath in try ProjectPath(raw) }
         #expect(error?.code == .pathOutsideProject, "expected rejection of \(raw)")
     }
 
@@ -97,7 +97,7 @@ private let appendRejectCases: [(String, String)] = [("a", "../.."), ("a/b", "..
     @Test(arguments: appendRejectCases)
     func appendingRejects(base: String, relative: String) throws {
         let p = try ProjectPath(base)
-        let error = failure { () throws(SchemaGraphError) -> ProjectPath in try p.appending(relative) }
+        let error = failure { () throws(DriftlessError) -> ProjectPath in try p.appending(relative) }
         #expect(error?.code == .pathOutsideProject)
     }
 

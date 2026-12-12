@@ -1,4 +1,4 @@
-# SwiftLint configuration for schemagraph.
+# SwiftLint configuration for driftless.
 
 excluded:
   - .build

@@ -77,7 +77,7 @@ struct DrizzleExportTests {
     // kills: SQL that SQLite cannot execute is silently accepted
     @Test func unexecutableExportFailsAsMigrationFailed() {
         let export = DrizzleExport(database: "main", path: ProjectPath(components: ["schema.sql"]), sql: "CREATE TABL oops;")
-        let error = thrownError { () throws(SchemaGraphError) in try SQLiteSchemaDeriver().derive(export.migrationSet()) }
+        let error = thrownError { () throws(DriftlessError) in try SQLiteSchemaDeriver().derive(export.migrationSet()) }
         #expect(error?.code == .migrationFailed)
         #expect(error?.message.contains("schema.sql") == true)
     }
@@ -88,8 +88,8 @@ struct DrizzleExportRefresherTests {
     private let command = ["pnpm", "exec", "drizzle-kit", "export", "--sql"]
     private let directory = ProjectPath(components: ["apps", "api"])
 
-    private func refresh(_ runner: FakeRunner) -> Result<String, SchemaGraphError> {
-        capture { () throws(SchemaGraphError) in
+    private func refresh(_ runner: FakeRunner) -> Result<String, DriftlessError> {
+        capture { () throws(DriftlessError) in
             try DrizzleExportRefresher(runner: runner).refresh(command: command, workingDirectory: directory)
         }
     }
@@ -172,7 +172,7 @@ struct DrizzleExportRefresherTests {
 
     // kills: an unavailable executable is converted into another code or swallowed
     @Test func propagatesUnavailableExecutable() {
-        let unavailable = SchemaGraphError(code: .externalCommandUnavailable, message: "pnpm not found")
+        let unavailable = DriftlessError(code: .externalCommandUnavailable, message: "pnpm not found")
         guard case .failure(let error) = refresh(FakeRunner(.failure(unavailable))) else {
             Issue.record("expected failure")
             return

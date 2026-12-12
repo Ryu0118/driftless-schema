@@ -10,7 +10,7 @@ public struct CollectionPath: Sendable, Hashable, Codable, Comparable, CustomStr
     }
 
     /// Parses `a/b/c`. Throws `.firestoreInvalidName` on empty segments or invalid names.
-    public init(parsing text: String, location: SourceLocation?) throws(SchemaGraphError) {
+    public init(parsing text: String, location: SourceLocation?) throws(DriftlessError) {
         fatalError("unimplemented")
     }
 

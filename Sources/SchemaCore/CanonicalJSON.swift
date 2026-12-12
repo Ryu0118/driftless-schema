@@ -1,4 +1,4 @@
-/// A JSON value restricted to what schemagraph emits, with a byte-exact serialization.
+/// A JSON value restricted to what driftless emits, with a byte-exact serialization.
 ///
 /// `JSONEncoder` is deliberately not used: its pretty-printing separators and `/` escaping
 /// differ between Apple Foundation and swift-corelibs-foundation. See SPEC.md "Determinism".

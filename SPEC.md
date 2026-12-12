@@ -1,4 +1,4 @@
-# schemagraph specification
+# driftless specification
 
 Status: draft v1. The public Swift API is stubbed in `Sources/`; this document defines what those stubs must do.
 
@@ -6,12 +6,12 @@ Status: draft v1. The public Swift API is stubbed in `Sources/`; this document d
 
 ### Goals
 
-From schema definitions committed to a repository, schemagraph derives these outputs **deterministically** (byte-for-byte):
+From schema definitions committed to a repository, driftless derives these outputs **deterministically** (byte-for-byte):
 
 1. **Model JSON.** A canonical JSON model of every SQLite / Cloudflare D1 database, the Firestore collection tree, and every relation between them.
 2. **Accessors.** Generated Swift and TypeScript code that holds collection, table, column, and field names, plus typed path builders. Application code then never needs string literals for these names.
 3. **ER diagrams.** Self-contained static HTML pages (inline SVG, no JavaScript, no external resources). There is one page per database or collection family, plus an index page.
-4. **A drift gate.** `schemagraph check` regenerates everything in memory and fails when the committed outputs differ. It also fails when relations, Firestore references, or security rules point at things that no longer exist.
+4. **A drift gate.** `driftless check` regenerates everything in memory and fails when the committed outputs differ. It also fails when relations, Firestore references, or security rules point at things that no longer exist.
 
 ### Non-goals
 
@@ -25,7 +25,7 @@ From schema definitions committed to a repository, schemagraph derives these out
 ## 2. Architecture
 
 ```
-                 schemagraph.yml ──► SchemaConfig ─┐
+                 driftless.yml ──► SchemaConfig ─┐
 db/*/migrations/*.sql ─┐                           │
 drizzle export .sql ───┴─► SchemaSQLite ───────────┤
 relations.yml ─────────► SchemaConfig ─────────────┤
@@ -40,15 +40,15 @@ firestore.rules ───────► SchemaFirestore ───────�
 
 | Target | Depends on | Responsibility |
 |---|---|---|
-| `SchemaCore` | – | Model types, `CanonicalJSON`, `ProjectPath`, errors (`SchemaGraphError`, `Diagnostics`), `RelationResolver`, `FileSystem` / `ProcessRunning` protocols, `DriftDetector`, generator option types |
+| `SchemaCore` | – | Model types, `CanonicalJSON`, `ProjectPath`, errors (`DriftlessError`, `Diagnostics`), `RelationResolver`, `FileSystem` / `ProcessRunning` protocols, `DriftDetector`, generator option types |
 | `CSQLite` | system `libsqlite3` | Linux-only system-library shim (`#include <sqlite3.h>`, links `sqlite3`) |
 | `SchemaSQLite` | Core, `SQLite3` (Apple) / `CSQLite` (Linux) | Migration ordering and preprocessing, applying to `:memory:`, introspection, Drizzle export source |
 | `SchemaFirestore` | Core, Yams | `firestore-schema.yml` parser, its JSON Schema, rules parser, rules consistency checker |
 | `SchemaRender` | Core | Page planning, deterministic layered layout, SVG and HTML rendering |
 | `SchemaGenerate` | Core | Identifier naming, Swift and TypeScript accessor emitters |
-| `SchemaConfig` | Core, Yams | `schemagraph.yml` and `relations.yml` parsers |
+| `SchemaConfig` | Core, Yams | `driftless.yml` and `relations.yml` parsers |
 | `SchemaPipeline` | all of the above | Orchestration, `LocalFileSystem`, `LocalProcessRunner`, exit-code mapping |
-| `schemagraph` (exe) | Pipeline, ArgumentParser | Argument parsing and printing only |
+| `driftless` (exe) | Pipeline, ArgumentParser | Argument parsing and printing only |
 
 Every library API takes strings, `[MigrationFile]`, or an injected `FileSystem`. Tests never need the real disk. The only process spawning is `DrizzleExportRefresher`, and it goes through the injected `ProcessRunning`.
 
@@ -65,7 +65,7 @@ Every library API takes strings, `[MigrationFile]`, or an injected `FileSystem`.
 - Linux uses `CSQLite`, which needs `libsqlite3-dev` with SQLite **≥ 3.37.0** (`pragma table_list`). For example, Ubuntu 22.04 ships 3.37.2 and qualifies. Debian 11 ships 3.34, does not qualify, and fails with `sqlite-version-unsupported`.
 - Introspection output depends only on pragma results, never on `sqlite_schema.sql` text. Within the supported range, the same migrations therefore give the same model on both platforms.
 
-## 3. Configuration: `schemagraph.yml`
+## 3. Configuration: `driftless.yml`
 
 The configuration lives at the project root. Its directory is the project root, and every path in it is relative to that directory (see `ProjectPath`: no absolute paths and no `..` escapes). Unknown keys are errors.
 
@@ -125,7 +125,7 @@ Validation rules:
    - If byte order disagrees with numeric order (`9_a.sql` vs `10_b.sql`), or prefixed and unprefixed files are mixed, the run fails with `migration-order-ambiguous`.
    - A directory with no `.sql` files fails with `migration-directory-empty`.
 3. **Preprocess.** Strip a leading BOM. Delete every `--> statement-breakpoint` marker through the end of its line.
-4. **Apply.** Open a fresh `:memory:` database with `foreign_keys` OFF (SQLite's default), then `sqlite3_exec` each file in order. schemagraph models the schema, not data validity, so constraint enforcement is deliberately off: data statements and table-rebuild patterns in migrations must not fail here even where the production engine (D1 enforces foreign keys) would defer or reject them. On a failure, report `migration-failed` with the file and SQLite's message.
+4. **Apply.** Open a fresh `:memory:` database with `foreign_keys` OFF (SQLite's default), then `sqlite3_exec` each file in order. driftless models the schema, not data validity, so constraint enforcement is deliberately off: data statements and table-rebuild patterns in migrations must not fail here even where the production engine (D1 enforces foreign keys) would defer or reject them. On a failure, report `migration-failed` with the file and SQLite's message.
 5. **Introspect** from the `main` schema only:
    - `pragma table_list`: drop `shadow` tables and any name matching `sqlite_%`, `_cf_%`, or `d1_migrations`.
    - `pragma table_xinfo(t)`: columns in `cid` order, with `hidden` mapped to `generation`.
@@ -675,20 +675,20 @@ Every output must be a pure function of the input file contents and the configur
    - `/` and non-ASCII are emitted raw as UTF-8.
 2. **String ordering.** All string ordering compares `unicodeScalars` lexicographically. Never use `String.<`, which applies Unicode canonical equivalence, or any locale-aware comparison.
 3. **No unordered iteration.** Never iterate a `Dictionary` or `Set` without sorting first.
-4. **No environment data.** Outputs contain no timestamps, tool version, hostname, absolute paths, user names, or random values. The only provenance text is `Generated by schemagraph from <config path relative to root>. Do not edit.` It appears as:
+4. **No environment data.** Outputs contain no timestamps, tool version, hostname, absolute paths, user names, or random values. The only provenance text is `Generated by driftless from <config path relative to root>. Do not edit.` It appears as:
    - the first line of Swift and TypeScript files, as a `// ` comment;
    - the line after `<!doctype html>` in HTML files, as `<!-- … -->`;
    - nowhere in the model JSON, which has no header.
 5. **Text format.** All text outputs use LF only and end with exactly one `\n`. There is no trailing whitespace on any line.
 6. **Integer geometry.** Layout uses integer arithmetic only. Text width is computed from character counts; no fonts are measured.
-7. **Diagnostics.** Diagnostics are sorted (`SchemaGraphError.<`) and use project-relative paths.
+7. **Diagnostics.** Diagnostics are sorted (`DriftlessError.<`) and use project-relative paths.
 8. **Idempotent writes.** `generate` rewrites only files whose bytes differ, so mtimes are stable. `check` compares bytes exactly; a CRLF checkout counts as drift. Recommend `* text=auto eol=lf` or `-text` for generated paths in `.gitattributes`.
 
 ## 7. CLI
 
 ```
-schemagraph <generate|check|render|validate> [--config <path>]   (default: ./schemagraph.yml)
-schemagraph generate --refresh-drizzle
+driftless <generate|check|render|validate> [--config <path>]   (default: ./driftless.yml)
+driftless generate --refresh-drizzle
 ```
 
 | Command | Does | Writes |
@@ -702,24 +702,24 @@ schemagraph generate --refresh-drizzle
 
 - stdout lists actions one per line, sorted by path: `wrote <path>`, `removed <path>`, or for `check`: `missing <path>`, `modified <path> (first difference at line N)`, `unexpected <path>`.
 - stderr carries diagnostics in the form `<file>:<line>: error[<code>]: <message>`.
-- When `check` finds drift, its last line is `run 'schemagraph generate' and commit the result`.
+- When `check` finds drift, its last line is `run 'driftless generate' and commit the result`.
 
 ### Exit codes
 
-`SchemaGraphExitCode` defines these. When inputs are invalid, no plan exists, so drift is not evaluated.
+`DriftlessExitCode` defines these. When inputs are invalid, no plan exists, so drift is not evaluated.
 
 | Code | Meaning |
 |---|---|
 | 0 | Success; for `check`, no drift |
 | 1 | `check` found drift |
 | 2 | Invalid inputs (migrations, relations, Firestore schema, rules, codegen collisions, diagram groups) |
-| 3 | Invalid or missing `schemagraph.yml`, or a path outside the project |
+| 3 | Invalid or missing `driftless.yml`, or a path outside the project |
 | 4 | Environment: I/O failure, SQLite older than 3.37, external command failure |
 | 64 | Command-line usage error (swift-argument-parser) |
 
 ## 8. Error taxonomy
 
-All errors are `SchemaGraphError { code, message, location }`. Operations that validate many things throw `Diagnostics` (sorted, non-empty). The codes in `ErrorCode` are a stable contract, grouped by family:
+All errors are `DriftlessError { code, message, location }`. Operations that validate many things throw `Diagnostics` (sorted, non-empty). The codes in `ErrorCode` are a stable contract, grouped by family:
 
 - **Paths and I/O:** `path-outside-project`, `file-read-failed`, `file-write-failed`
 - **Config:** `config-invalid-yaml`, `config-unsupported-version`, `config-unknown-key`, `config-missing-key`, `config-invalid-value`, `config-duplicate-database`, `config-duplicate-output-path`
@@ -731,7 +731,7 @@ All errors are `SchemaGraphError { code, message, location }`. Operations that v
 - **Diagrams:** `diagram-group-unknown-table`, `diagram-group-overlap`
 - **External commands:** `external-command-failed`, `external-command-unavailable`
 
-Exit-code mapping (`SchemaGraphExitCode.forDiagnostics`):
+Exit-code mapping (`DriftlessExitCode.forDiagnostics`):
 - any `config-*` or `path-outside-project` → 3;
 - otherwise any `file-*`, `sqlite-version-unsupported`, or `external-command-*` → 4;
 - otherwise → 2.
@@ -800,7 +800,7 @@ This is a fixed, Sugiyama-style pipeline with no randomness.
 
 ## 10. Drizzle strategy (decision)
 
-**Decision.** Commit the output of `drizzle-kit export` (SQL DDL for the current schema) and treat it as a one-file migration set. schemagraph never runs Node or TypeScript during `generate`, `check`, or `validate`.
+**Decision.** Commit the output of `drizzle-kit export` (SQL DDL for the current schema) and treat it as a one-file migration set. driftless never runs Node or TypeScript during `generate`, `check`, or `validate`.
 
 `generate --refresh-drizzle` runs the configured `refreshCommand` through `ProcessRunning`. It normalizes stdout to LF with one trailing newline and rewrites the export file. The downstream CI runs the refresh, then `git diff --exit-code` on the export file, as its own job, which is where the Node toolchain is already pinned.
 
@@ -863,7 +863,7 @@ A match path that ends at a collection position (an odd number of segments) is `
 ### 12.2 Swift output for the example (`include: [firestore, "sql:main"]`)
 
 ```swift
-// Generated by schemagraph from schemagraph.yml. Do not edit.
+// Generated by driftless from driftless.yml. Do not edit.
 
 public enum Schema {
     /// Path: `auditLogs/{logId}`
@@ -964,7 +964,7 @@ db.collection(Schema.Users.collection).document(uid)
 ### 12.3 TypeScript output for the example
 
 ```ts
-// Generated by schemagraph from schemagraph.yml. Do not edit.
+// Generated by driftless from driftless.yml. Do not edit.
 
 export const schema = {
   /** Path: `auditLogs/{logId}` */

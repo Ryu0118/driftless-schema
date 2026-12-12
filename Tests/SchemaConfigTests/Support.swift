@@ -14,7 +14,7 @@ func yamlText(_ lines: [String], eol: String = "\n") -> String {
 
 func parseConfig(
     _ lines: [String],
-    file: String = "schemagraph.yml",
+    file: String = "driftless.yml",
     eol: String = "\n"
 ) -> Result<ProjectConfig, Diagnostics> {
     do {
@@ -24,18 +24,18 @@ func parseConfig(
     }
 }
 
-func configOK(_ lines: [String], file: String = "schemagraph.yml", eol: String = "\n") throws -> ProjectConfig {
+func configOK(_ lines: [String], file: String = "driftless.yml", eol: String = "\n") throws -> ProjectConfig {
     switch parseConfig(lines, file: file, eol: eol) {
     case .success(let config): return config
     case .failure(let diagnostics): throw diagnostics
     }
 }
 
-func configFailure(_ lines: [String], file: String = "schemagraph.yml", eol: String = "\n") throws -> Diagnostics {
+func configFailure(_ lines: [String], file: String = "driftless.yml", eol: String = "\n") throws -> Diagnostics {
     switch parseConfig(lines, file: file, eol: eol) {
     case .success(let config):
         Issue.record("expected failure but parsed: \(config)")
-        throw SchemaGraphError(code: .configInvalidValue, message: "unexpected success")
+        throw DriftlessError(code: .configInvalidValue, message: "unexpected success")
     case .failure(let diagnostics):
         return diagnostics
     }
@@ -64,7 +64,7 @@ func relationsFailure(_ lines: [String], file: String = "schema/relations.yml", 
     switch parseRelations(lines, file: file, eol: eol) {
     case .success(let relations):
         Issue.record("expected failure but parsed: \(relations)")
-        throw SchemaGraphError(code: .relationsInvalidYAML, message: "unexpected success")
+        throw DriftlessError(code: .relationsInvalidYAML, message: "unexpected success")
     case .failure(let diagnostics):
         return diagnostics
     }

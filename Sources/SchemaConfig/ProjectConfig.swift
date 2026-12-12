@@ -61,7 +61,7 @@ public struct OutputsConfig: Sendable, Hashable {
     }
 }
 
-/// Parsed `schemagraph.yml`. All paths are relative to the directory of that file.
+/// Parsed `driftless.yml`. All paths are relative to the directory of that file.
 public struct ProjectConfig: Sendable, Hashable {
     public static let supportedVersions: Set<Int> = [1]
 
@@ -88,7 +88,7 @@ public struct ProjectConfig: Sendable, Hashable {
 }
 
 public enum ProjectConfigParser {
-    /// Parses `schemagraph.yml`. Reports every problem: unknown keys, missing keys, bad values
+    /// Parses `driftless.yml`. Reports every problem: unknown keys, missing keys, bad values
     /// (`maxNodesPerPage` outside 2...40, unknown `include` scope, empty `include`), duplicate
     /// database names, two outputs with the same path, an output path inside the diagram
     /// directory, and invalid paths (`.pathOutsideProject`).
