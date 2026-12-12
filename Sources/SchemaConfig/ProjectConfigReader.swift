@@ -1,7 +1,7 @@
 internal import Yams
 import SchemaCore
 
-/// Reads the top level of `driftless.yml` (SPEC section 3).
+/// Reads the top level of `driftless.yml`.
 enum ProjectConfigReader {
     /// Returns the configuration, or `nil` when anything was reported.
     static func read(_ yaml: String, reader: inout YAMLReader) -> ProjectConfig? {

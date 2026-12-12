@@ -119,7 +119,7 @@ struct LoadConfigTests {
 
 @Suite("Building the schema model")
 struct BuildModelTests {
-    // kills: any deviation from the SPEC worked example bytes
+    // kills: any deviation from the worked example bytes
     @Test func workedExampleModelMatchesSpecBytes() throws {
         let (pipeline, config) = try Example.load(Example.makeFS())
         let model = try pipeline.buildModel(config: config)

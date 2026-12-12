@@ -16,7 +16,7 @@ struct SQLiteSchemaDeriverTests {
         #expect(SQLiteSchemaDeriver.libraryVersion >= SQLiteSchemaDeriver.minimumLibraryVersion)
     }
 
-    // MARK: Worked example (SPEC section 5)
+    // MARK: Worked example
 
     private let initMigration = """
     CREATE TABLE users (
@@ -48,7 +48,7 @@ struct SQLiteSchemaDeriverTests {
         [TestSupport.file("0001_init.sql", initMigration), TestSupport.file("0002_comments.sql", commentsMigration)]
     }
 
-    // kills: wrong column metadata, index metadata, FK resolution, sorting, or internal tables leaking (SPEC worked example)
+    // kills: wrong column metadata, index metadata, FK resolution, sorting, or internal tables leaking
     @Test func workedExampleMatchesSpec() throws {
         let derived = try TestSupport.derive(workedExample)
         let expectedTables = [

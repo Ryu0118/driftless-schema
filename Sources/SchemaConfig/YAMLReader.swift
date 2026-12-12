@@ -2,7 +2,7 @@ internal import Yams
 import SchemaCore
 
 /// Reads a YAML document through Yams' `Node` API and collects every structural problem
-/// with its line, instead of stopping at the first one (DECISIONS.md 20).
+/// with its line, instead of stopping at the first one.
 struct YAMLReader {
     /// Everything reported so far, in discovery order (sorted later by `Diagnostics`).
     private(set) var errors: [DriftlessError] = []

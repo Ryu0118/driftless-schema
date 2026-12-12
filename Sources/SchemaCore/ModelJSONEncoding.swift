@@ -1,4 +1,4 @@
-/// Builds the canonical JSON tree of a `SchemaModel` (SPEC section 5, "Shape").
+/// Builds the canonical JSON tree of a `SchemaModel`.
 /// Every key is always present; absent optional values are `null`.
 enum ModelJSONEncoding {
     static func model(_ model: SchemaModel) -> CanonicalJSON {

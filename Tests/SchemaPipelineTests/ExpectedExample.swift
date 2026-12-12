@@ -1,4 +1,4 @@
-/// Verbatim expected bytes from SPEC section 5 (worked example), model JSON.
+/// Verbatim expected bytes for the worked example, model JSON.
 enum ExpectedExample {
     static let modelJSON = #"""
     {

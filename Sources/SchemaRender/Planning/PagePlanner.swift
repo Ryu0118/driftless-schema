@@ -1,6 +1,6 @@
 public import SchemaCore
 
-/// Splits the model into pages. See SPEC.md "Page splitting".
+/// Splits the model into pages.
 public enum PagePlanner {
     /// Throws `.diagramGroupUnknownTable` / `.diagramGroupOverlap` for invalid `options.groups`.
     public static func plan(model: SchemaModel, options: DiagramOptions) throws(Diagnostics) -> DiagramSite {

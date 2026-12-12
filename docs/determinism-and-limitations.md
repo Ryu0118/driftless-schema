@@ -13,7 +13,6 @@ Every output is a pure function of the input file contents and the configuration
 - **Integer geometry.** Diagram layout uses integer arithmetic only, and text width is computed from character counts, never by measuring fonts.
 - **Text format.** LF line endings, exactly one trailing newline, and no trailing whitespace.
 
-The full rules are in [SPEC.md section 6](../SPEC.md#6-determinism-rules).
 
 ## Limitations
 
@@ -24,5 +23,5 @@ The full rules are in [SPEC.md section 6](../SPEC.md#6-determinism-rules).
 - **Accessors cover tables, columns, collections, and fields.** Views, indexes, and triggers appear only in the model and the diagrams.
 - **Drizzle only via export.** Drizzle TypeScript is never parsed; commit `drizzle-kit export` output.
 - **Static diagrams.** There is no zooming, filtering, or client-side layout, and no legend on the pages. Split large schemas with `groups` and `maxNodesPerPage`.
-- **No lint rules shipped.** Banning string literals downstream is up to your linter configuration ([SPEC.md section 13](../SPEC.md#13-recommended-downstream-lint-not-implemented-here)).
+- **No lint rules shipped.** Banning string literals downstream is up to your linter configuration (see [forbidding string literals downstream](generated-output.md#forbidding-string-literals-downstream)).
 

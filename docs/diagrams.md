@@ -51,5 +51,5 @@ With `max = maxNodesPerPage`, each source (one SQL database, or the Firestore tr
    3. Nodes left without a relation among the remaining nodes are packed into `sql-<database>-standalone`. In the example, `users` lands there, because the group took all of its neighbors.
 3. A relation to a node on another page draws that node as a dashed box that links to its page.
 
-Declared groups give you stable, meaningful pages; the automatic split keeps the rest readable. The exact algorithm and the deterministic layered layout are in [SPEC.md section 9](../SPEC.md#9-diagrams).
+Declared groups give you stable, meaningful pages; the automatic split keeps the rest readable.
 

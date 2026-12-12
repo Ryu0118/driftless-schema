@@ -24,7 +24,7 @@ private enum Fixtures {
 }
 
 struct RelationsOverlayParserTests {
-    // kills: SPEC 4.2 example mapped wrongly (from/to/note/location)
+    // kills: documented example mapped wrongly (from/to/note/location)
     @Test func specExample() throws {
         let relations = try TestSupport.relationsOK([
             "version: 1",
@@ -130,7 +130,7 @@ struct RelationsOverlayParserTests {
         #expect(try TestSupport.relationsOK(lines) == TestSupport.relationsOK(lines))
     }
 
-    // MARK: Structural rejections (only relations-invalid-yaml exists for this file in SPEC section 8)
+    // MARK: Structural rejections (only relations-invalid-yaml exists for this file)
 
     static let structuralFailures: [(lines: [String], line: Int?)] = [
         (["version: [1", "relations: {"], nil),
@@ -153,7 +153,7 @@ struct RelationsOverlayParserTests {
     }
 
     // kills: malformed endpoint strings accepted (needs exactly 3 non-empty parts, or firestore:<valid path>);
-    // the exact code is not fixed by SPEC, so only presence, file, and entry line are asserted
+    // the exact code is not fixed, so only presence, file, and entry line are asserted
     @Test(arguments: [
         ("main.users", "main.c.d"),
         ("a.b.c.d", "main.c.d"),

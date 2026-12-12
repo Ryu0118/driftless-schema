@@ -93,7 +93,7 @@ outputs:
 | A group lists a table that does not exist (checked after derivation) | `diagram-group-unknown-table` |
 | A table is in two groups | `diagram-group-overlap` |
 
-Configuration errors exit with code **3**; the two `diagram-group-*` errors are input errors and exit with **2**. The complete list of error codes is in [SPEC.md section 8](../SPEC.md#8-error-taxonomy).
+Configuration errors exit with code **3**; the two `diagram-group-*` errors are input errors and exit with **2**.
 
 
 ## Concepts

@@ -27,7 +27,7 @@ public struct SchemaModel: Sendable, Hashable, Codable, CanonicalJSONConvertible
         self.relations = relations.sorted()
     }
 
-    /// The canonical JSON tree; see SPEC.md "Canonical model JSON" for the exact shape.
+    /// The canonical JSON tree.
     public var canonicalJSON: CanonicalJSON {
         ModelJSONEncoding.model(self)
     }

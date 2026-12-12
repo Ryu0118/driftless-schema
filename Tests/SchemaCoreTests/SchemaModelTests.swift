@@ -12,7 +12,7 @@ private enum Fixtures {
 }
 
 struct SchemaModelTests {
-    // kills: any byte of the SPEC worked example differing (key order, indent, null handling, relation order)
+    // kills: any byte of the worked example differing (key order, indent, null handling, relation order)
     @Test func specExampleBytesFromCanonicalInputOrder() {
         #expect(TestSupport.specExampleModel(reversed: false).modelJSONText() == SpecExample.modelJSON)
     }

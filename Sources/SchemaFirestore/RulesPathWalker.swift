@@ -1,7 +1,7 @@
 import SchemaCore
 
 /// Walks one flattened `match` path through the schema tree, alternating collection and
-/// document positions (SPEC.md section 11).
+/// document positions.
 struct RulesPathWalker {
     /// The result of walking one match.
     enum Outcome {

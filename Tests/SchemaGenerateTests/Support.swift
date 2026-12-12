@@ -112,7 +112,7 @@ enum TestSupport {
         )
     }
 
-    /// The worked example of SPEC section 5, as far as accessors are concerned.
+    /// The worked example, as far as accessors are concerned.
     static func exampleModel(relations: [Relation] = []) -> SchemaModel {
         let sql = sqlDatabase("main", [
             SQLTable(name: "comments", columns: ["id", "post_id", "user_id", "body"].map(sqlColumn)),

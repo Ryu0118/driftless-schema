@@ -3,7 +3,7 @@ public import SchemaCore
 /// A committed Drizzle SQL export (the output of `drizzle-kit export`) used as a source.
 ///
 /// driftless never executes TypeScript during `generate` or `check`; it consumes the
-/// committed SQL. See SPEC.md "Drizzle strategy".
+/// committed SQL.
 public struct DrizzleExport: Sendable, Hashable {
     /// Logical database name from `driftless.yml`.
     public var database: String

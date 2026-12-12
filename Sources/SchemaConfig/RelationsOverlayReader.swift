@@ -1,7 +1,7 @@
 internal import Yams
 import SchemaCore
 
-/// Reads `relations.yml` (SPEC section 4.2). Every structural problem is `relations-invalid-yaml`.
+/// Reads `relations.yml`. Every structural problem is `relations-invalid-yaml`.
 enum RelationsOverlayReader {
     /// The only supported `version`.
     static let supportedVersion = 1

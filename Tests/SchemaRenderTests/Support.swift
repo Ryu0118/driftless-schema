@@ -108,7 +108,7 @@ enum TestSupport {
         regexMatches(#"href="[^"]*""#, in: text).map { String($0.dropFirst(6).dropLast()) }
     }
 
-    /// Asserts the sandbox / CSP properties of SPEC 9.3 for any emitted markup.
+    /// Asserts the sandbox / CSP properties for any emitted markup.
     static func sandboxViolations(_ text: String) -> [String] {
         var problems: [String] = []
         let lower = text.lowercased()

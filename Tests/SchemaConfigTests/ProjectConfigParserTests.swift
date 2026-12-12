@@ -68,7 +68,7 @@ private enum Fixtures {
 struct ProjectConfigParserTests {
     // MARK: Worked example and defaults
 
-    // kills: any field of the SPEC section 3 example mapped wrongly (sorting of databases, scopes, group tables, drizzle fields)
+    // kills: any field of the documented example mapped wrongly (sorting of databases, scopes, group tables, drizzle fields)
     @Test func specExampleParsesToExpectedConfig() throws {
         let config = try TestSupport.configOK(specExample)
         let expected = ProjectConfig(
@@ -183,7 +183,7 @@ struct ProjectConfigParserTests {
         #expect(try TestSupport.configOK(specExample, eol: "\r\n") == TestSupport.configOK(specExample))
     }
 
-    // kills: scopes kept in source order or duplicates kept (SPEC: sorted and unique, firestore first)
+    // kills: scopes kept in source order or duplicates kept (documented: sorted and unique, firestore first)
     @Test func includeScopesAreSortedAndUnique() throws {
         let config = try TestSupport.configOK([
             "version: 1", "databases:", "  - name: b", "    migrations: db/b", "  - name: a", "    migrations: db/a",
@@ -194,7 +194,7 @@ struct ProjectConfigParserTests {
         #expect(config.outputs.swift.first?.scopes == [.firestore, .sql(database: "a"), .sql(database: "b")])
     }
 
-    // kills: group tables kept in source order (SPEC example lists posts before comments; DiagramGroup says sorted)
+    // kills: group tables kept in source order (the documented example lists posts before comments; DiagramGroup says sorted)
     @Test func diagramGroupTablesAreSorted() throws {
         let config = try TestSupport.configOK([
             "version: 1", "databases:", "  - name: main", "    migrations: db",
@@ -419,7 +419,7 @@ struct ProjectConfigParserTests {
     ]
 
     // kills: an output file inside the owned diagram directory accepted (generate would delete it)
-    // (SPEC does not fix the code; either duplicate-output-path or invalid-value is acceptable)
+    // (the code is not fixed; either duplicate-output-path or invalid-value is acceptable)
     @Test(arguments: insideDiagramDir)
     func outputInsideDiagramDirectoryIsRejected(lines: [String]) throws {
         let diagnostics = try TestSupport.configFailure(lines)
@@ -625,7 +625,7 @@ struct ProjectConfigParserTests {
         #expect(diagnostics.errors.map(\.code) == [.configInvalidValue])
     }
 
-    // kills: the SPEC section 3 example with the new key (written out as documented) is rejected or mis-parsed
+    // kills: the documented example with the new key (written out as documented) is rejected or mis-parsed
     @Test func specExampleWithAllowDuplicatePrefixesParses() throws {
         let lines = specExample.flatMap { line -> [String] in
             line == "    migrations: db/main/migrations" ? [line, "    allowDuplicatePrefixes: false"] : [line]

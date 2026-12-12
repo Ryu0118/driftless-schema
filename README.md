@@ -172,6 +172,4 @@ Output is a pure function of the input files and the config: same inputs, same b
 
 ## Further reading
 
-- [SPEC.md](SPEC.md): the complete behavior specification and every error code
-- [docs/DECISIONS.md](docs/DECISIONS.md): design decisions and rejected alternatives
 - Reference: [configuration](docs/configuration.md) · [input files](docs/inputs.md) · [generated output](docs/generated-output.md) · [diagrams](docs/diagrams.md) · [CLI](docs/cli.md)

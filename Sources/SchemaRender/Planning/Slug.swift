@@ -1,4 +1,4 @@
-/// Page-id slugs and unique page-id allocation (SPEC 9.1 step 3).
+/// Page-id slugs and unique page-id allocation.
 enum Slug {
     /// Lowercases ASCII letters, replaces runs of anything outside `[a-z0-9]` with one `-`, and
     /// trims dashes at both ends. Returns `page` when nothing is left (e.g. an all-non-ASCII name).

@@ -48,7 +48,7 @@ databases:
 
 `driftless generate --refresh-drizzle` first runs each `refreshCommand` in its `workingDirectory`, normalizes its stdout to LF with one trailing newline, and rewrites the export file. If the command fails or is not installed, the run exits 4 (`external-command-failed` / `external-command-unavailable`).
 
-In CI, keep the export honest in a separate job where Node is already set up: run the refresh, then `git diff --exit-code` on the export file. See [SPEC.md section 10](../SPEC.md#10-drizzle-strategy-decision) for why a TypeScript parser was rejected.
+In CI, keep the export honest in a separate job where Node is already set up: run the refresh, then `git diff --exit-code` on the export file.
 
 ## `relations.yml` syntax
 
@@ -73,7 +73,7 @@ relations:
 | `version` | yes | `1` |
 | `relations[].from` | yes | `database.table.column`. Always a SQL column. |
 | `relations[].to` | yes | `database.table.column`, or `firestore:<collection path>` such as `firestore:users` or `firestore:users/bookmarks`. |
-| `relations[].note` | no | Free text for readers. It is not written to the model JSON. SPEC.md describes it as the diagram edge tooltip, but the current release does not render it. |
+| `relations[].note` | no | Free text for readers. It is not written to the model JSON. It is not rendered in the diagrams. |
 
 Each entry becomes a relation with `origin: "declared"`.
 
@@ -88,7 +88,7 @@ Names are compared case-sensitively. When only a case-insensitive match exists, 
 
 ### Why relations are never inferred
 
-driftless does not guess relations from names like `*_id`. Naming conventions give false positives (external ids, polymorphic ids, ids from third-party services) and silent misses (a column named `owner` or `parent`). A declared relation is explicit, reviewable, and validated on every run, so a stale entry is a hard failure instead of a quietly wrong diagram. See [docs/DECISIONS.md](DECISIONS.md), decision 4.
+driftless does not guess relations from names like `*_id`. Naming conventions give false positives (external ids, polymorphic ids, ids from third-party services) and silent misses (a column named `owner` or `parent`). A declared relation is explicit, reviewable, and validated on every run, so a stale entry is a hard failure instead of a quietly wrong diagram.
 
 ## `firestore-schema.yml` syntax
 
@@ -172,5 +172,5 @@ With `firestore.rules` set, driftless reads the `match` tree of your security ru
 - **Unknown paths.** A literal collection segment that is not in the schema fails with `rules-unknown-path`.
 - **Wildcards.** `{x}` is allowed in document positions only. A collection-group match (`/{path=**}/bookmarks/{id}`) resolves to every collection with that name. A trailing catch-all (`/{document=**}`) fails with `rules-unsupported-wildcard` unless `allowCatchAll: true`.
 
-The example's [`firestore.rules`](../examples/blog/firestore.rules) covers `users`, `users/bookmarks`, and `posts`, and does not mention `moderationQueue`, so it passes. The exact semantics are in [SPEC.md section 11](../SPEC.md#11-rules-consistency-semantics).
+The example's [`firestore.rules`](../examples/blog/firestore.rules) covers `users`, `users/bookmarks`, and `posts`, and does not mention `moderationQueue`, so it passes.
 

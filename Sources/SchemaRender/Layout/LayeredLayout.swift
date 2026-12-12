@@ -1,6 +1,6 @@
 internal import SchemaCore
 
-/// Deterministic layered (Sugiyama-style) layout. See SPEC.md "Layout algorithm".
+/// Deterministic layered (Sugiyama-style) layout.
 public enum LayeredLayout {
     /// Number of barycenter sweeps (down + up counts as 2). Fixed, never convergence-based.
     public static let sweepCount = 8

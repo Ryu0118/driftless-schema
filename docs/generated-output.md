@@ -48,7 +48,6 @@ The relation declared in `relations.yml` that crosses from SQL into Firestore:
     },
 ```
 
-The full shape of every object is in [SPEC.md section 5](../SPEC.md#5-canonical-model-json).
 
 ### Swift accessors
 
@@ -169,7 +168,7 @@ export const schema = {
       ...
 ```
 
-Names are converted with fixed rules: `post_id` becomes `postId`, the Swift type for `post_tags` is `PostTags`, Swift keywords are back-quoted, and a name starting with a digit gets a `_` prefix. Two names that map to the same identifier in one scope (`user_id` and `userId`) fail with `identifier-collision` instead of being renamed silently. Views are part of the model and the diagrams, but not of the accessors. See [SPEC.md section 12](../SPEC.md#12-generated-accessors).
+Names are converted with fixed rules: `post_id` becomes `postId`, the Swift type for `post_tags` is `PostTags`, Swift keywords are back-quoted, and a name starting with a digit gets a `_` prefix. Two names that map to the same identifier in one scope (`user_id` and `userId`) fail with `identifier-collision` instead of being renamed silently. Views are part of the model and the diagrams, but not of the accessors.
 
 ### Using the accessors
 
@@ -210,7 +209,7 @@ The accessors import no Firestore or database SDK, so the same file works in an 
 
 ### Forbidding string literals downstream
 
-driftless generates the names; a linter in your project keeps people from bypassing them. [SPEC.md section 13](../SPEC.md#13-recommended-downstream-lint-not-implemented-here) has ready-made recipes:
+driftless generates the names; a linter in your project keeps people from bypassing them. Ready-made recipes:
 
 - **Swift:** a SwiftLint `custom_rules` regex such as `\.(collection|collectionGroup|document|whereField)\(\s*"`, excluding the generated file.
 - **TypeScript:** an ESLint `no-restricted-syntax` selector that rejects a literal first argument to `collection`, `collectionGroup`, `doc`, `where`, and `orderBy`.

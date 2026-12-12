@@ -12,7 +12,7 @@ struct PlannedPage {
     let nodeIDs: [String]
 }
 
-/// Splits each source into pages (SPEC 9.1 steps 1 and 2).
+/// Splits each source into pages.
 struct PageSplitter {
     private let catalog: SourceCatalog
     private let maxNodes: Int
