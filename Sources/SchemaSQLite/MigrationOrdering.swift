@@ -11,7 +11,15 @@ public enum MigrationOrdering {
     /// - `.migrationOrderAmbiguous` if byte order and numeric-prefix order disagree
     ///   (`9_a.sql`, `10_b.sql`). Files without a numeric prefix are ambiguous when mixed with
     ///   prefixed files.
-    public static func order(_ files: [MigrationFile], database: String, origin: ProjectPath?) throws(DriftlessError) -> MigrationSet {
+    ///
+    /// With `allowDuplicatePrefixes`, numerically equal prefixes are accepted and keep the name
+    /// order; identical names and the ambiguity checks still fail.
+    public static func order(
+        _ files: [MigrationFile],
+        database: String,
+        origin: ProjectPath?,
+        allowDuplicatePrefixes: Bool = false
+    ) throws(DriftlessError) -> MigrationSet {
         let location = origin.map { SourceLocation(file: $0.description) }
         let selected = files
             .filter(isMigrationFile)
@@ -23,7 +31,7 @@ public enum MigrationOrdering {
                 location: location
             )
         }
-        try checkDuplicates(selected, location: location)
+        try checkDuplicates(selected, allowEqualPrefixes: allowDuplicatePrefixes, location: location)
         try checkNumericOrder(selected, location: location)
         return MigrationSet(database: database, files: selected, origin: origin)
     }
@@ -39,14 +47,21 @@ public enum MigrationOrdering {
     }
 
     /// Throws `.migrationDuplicatePrefix` for identical names or numerically equal prefixes.
-    /// `files` must be sorted by name.
-    private static func checkDuplicates(_ files: [MigrationFile], location: SourceLocation?) throws(DriftlessError) {
+    /// Equal prefixes are skipped when `allowEqualPrefixes` is set. `files` must be sorted by name.
+    private static func checkDuplicates(
+        _ files: [MigrationFile],
+        allowEqualPrefixes: Bool,
+        location: SourceLocation?
+    ) throws(DriftlessError) {
         for (previous, next) in zip(files, files.dropFirst()) where ScalarOrder.equal(previous.name, next.name) {
             throw DriftlessError(
                 code: .migrationDuplicatePrefix,
                 message: "migration file '\(next.name)' appears more than once",
                 location: location
             )
+        }
+        guard !allowEqualPrefixes else {
+            return
         }
         let prefixed = files.compactMap { file in NumericPrefix(name: file.name).map { (prefix: $0, name: file.name) } }
         let byValue = prefixed.sorted { lhs, rhs in
