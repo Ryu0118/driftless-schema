@@ -2,62 +2,64 @@ import Foundation
 import SchemaCore
 import SchemaSQLite
 
-/// Runs `body` and returns the typed error it throws, or `nil` when it succeeds.
-func thrownError(_ body: () throws(DriftlessError) -> some Any) -> DriftlessError? {
-    do throws(DriftlessError) {
-        _ = try body()
-        return nil
-    } catch {
-        return error
+enum TestSupport {
+    /// Runs `body` and returns the typed error it throws, or `nil` when it succeeds.
+    static func thrownError(_ body: () throws(DriftlessError) -> some Any) -> DriftlessError? {
+        do throws(DriftlessError) {
+            _ = try body()
+            return nil
+        } catch {
+            return error
+        }
     }
-}
 
-/// Runs `body`, returning either the value or the typed error.
-func capture<T>(_ body: () throws(DriftlessError) -> T) -> Result<T, DriftlessError> {
-    do throws(DriftlessError) {
-        return try .success(body())
-    } catch {
-        return .failure(error)
+    /// Runs `body`, returning either the value or the typed error.
+    static func capture<T>(_ body: () throws(DriftlessError) -> T) -> Result<T, DriftlessError> {
+        do throws(DriftlessError) {
+            return try .success(body())
+        } catch {
+            return .failure(error)
+        }
     }
-}
 
-func file(_ name: String, _ contents: String) -> MigrationFile {
-    MigrationFile(name: name, contents: contents)
-}
+    static func file(_ name: String, _ contents: String) -> MigrationFile {
+        MigrationFile(name: name, contents: contents)
+    }
 
-func migrationSet(_ files: [MigrationFile], database: String = "main") -> MigrationSet {
-    MigrationSet(database: database, files: files)
-}
+    static func migrationSet(_ files: [MigrationFile], database: String = "main") -> MigrationSet {
+        MigrationSet(database: database, files: files)
+    }
 
-/// Derives a database from `files` applied in the given order (no re-ordering).
-func derive(_ files: [MigrationFile], database: String = "main") throws(DriftlessError) -> DerivedDatabase {
-    try SQLiteSchemaDeriver().derive(migrationSet(files, database: database))
-}
+    /// Derives a database from `files` applied in the given order (no re-ordering).
+    static func derive(_ files: [MigrationFile], database: String = "main") throws(DriftlessError) -> DerivedDatabase {
+        try SQLiteSchemaDeriver().derive(migrationSet(files, database: database))
+    }
 
-func derive(_ sql: String) throws(DriftlessError) -> DerivedDatabase {
-    try derive([file("0001_init.sql", sql)])
-}
+    static func derive(_ sql: String) throws(DriftlessError) -> DerivedDatabase {
+        try derive([file("0001_init.sql", sql)])
+    }
 
-func deriveError(_ files: [MigrationFile]) -> DriftlessError? {
-    thrownError { () throws(DriftlessError) in try derive(files) }
-}
+    static func deriveError(_ files: [MigrationFile]) -> DriftlessError? {
+        thrownError { () throws(DriftlessError) in try derive(files) }
+    }
 
-func deriveError(_ sql: String) -> DriftlessError? {
-    deriveError([file("0001_init.sql", sql)])
-}
+    static func deriveError(_ sql: String) -> DriftlessError? {
+        deriveError([file("0001_init.sql", sql)])
+    }
 
-func sqlRelation(
-    _ fromTable: String, _ fromColumns: [String],
-    _ toTable: String, _ toColumns: [String],
-    onDelete: String = "NO ACTION", onUpdate: String = "NO ACTION", database: String = "main"
-) -> Relation {
-    Relation(
-        from: .sql(database: database, table: fromTable, columns: fromColumns),
-        to: .sql(database: database, table: toTable, columns: toColumns),
-        origin: .foreignKey,
-        onDelete: onDelete,
-        onUpdate: onUpdate
-    )
+    static func sqlRelation(
+        _ fromTable: String, _ fromColumns: [String],
+        _ toTable: String, _ toColumns: [String],
+        onDelete: String = "NO ACTION", onUpdate: String = "NO ACTION", database: String = "main"
+    ) -> Relation {
+        Relation(
+            from: .sql(database: database, table: fromTable, columns: fromColumns),
+            to: .sql(database: database, table: toTable, columns: toColumns),
+            origin: .foreignKey,
+            onDelete: onDelete,
+            onUpdate: onUpdate
+        )
+    }
 }
 
 /// A scripted `ProcessRunning` that records every call.

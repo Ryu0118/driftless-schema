@@ -2,7 +2,7 @@ import SchemaCore
 import SchemaSQLite
 import Testing
 
-@Suite("DrizzleExport")
+@Suite("Drizzle export derived from migrations")
 struct DrizzleExportTests {
     private let drizzleSQL = """
     CREATE TABLE `users` (
@@ -21,13 +21,13 @@ struct DrizzleExportTests {
     """
 
     private let equivalentMigrations = [
-        file("0001_users.sql", """
+        TestSupport.file("0001_users.sql", """
         CREATE TABLE `users` (
         \t`id` text PRIMARY KEY NOT NULL,
         \t`email` text NOT NULL
         );
         """),
-        file("0002_posts.sql", """
+        TestSupport.file("0002_posts.sql", """
         CREATE TABLE `posts` (
         \t`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
         \t`author_id` text NOT NULL,
@@ -68,28 +68,28 @@ struct DrizzleExportTests {
             sql: drizzleSQL
         )
         let fromExport = try SQLiteSchemaDeriver().derive(export.migrationSet())
-        let fromMigrations = try derive(equivalentMigrations)
+        let fromMigrations = try TestSupport.derive(equivalentMigrations)
         #expect(fromExport == fromMigrations)
         #expect(fromExport.database.tables.map(\.name) == ["posts", "users"])
-        #expect(fromExport.foreignKeys == [sqlRelation("posts", ["author_id"], "users", ["id"], onDelete: "CASCADE")])
+        #expect(fromExport.foreignKeys == [TestSupport.sqlRelation("posts", ["author_id"], "users", ["id"], onDelete: "CASCADE")])
     }
 
     // kills: SQL that SQLite cannot execute is silently accepted
     @Test func unexecutableExportFailsAsMigrationFailed() {
         let export = DrizzleExport(database: "main", path: ProjectPath(components: ["schema.sql"]), sql: "CREATE TABL oops;")
-        let error = thrownError { () throws(DriftlessError) in try SQLiteSchemaDeriver().derive(export.migrationSet()) }
+        let error = TestSupport.thrownError { () throws(DriftlessError) in try SQLiteSchemaDeriver().derive(export.migrationSet()) }
         #expect(error?.code == .migrationFailed)
         #expect(error?.message.contains("schema.sql") == true)
     }
 }
 
-@Suite("DrizzleExportRefresher")
+@Suite("Refreshing stored Drizzle exports")
 struct DrizzleExportRefresherTests {
     private let command = ["pnpm", "exec", "drizzle-kit", "export", "--sql"]
     private let directory = ProjectPath(components: ["apps", "api"])
 
     private func refresh(_ runner: FakeRunner) -> Result<String, DriftlessError> {
-        capture { () throws(DriftlessError) in
+        TestSupport.capture { () throws(DriftlessError) in
             try DrizzleExportRefresher(runner: runner).refresh(command: command, workingDirectory: directory)
         }
     }

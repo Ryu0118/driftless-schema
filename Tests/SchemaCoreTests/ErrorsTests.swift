@@ -1,8 +1,10 @@
 import SchemaCore
 import Testing
 
-private func err(_ code: ErrorCode, _ message: String = "m", _ location: SourceLocation? = nil) -> DriftlessError {
-    DriftlessError(code: code, message: message, location: location)
+private enum Fixtures {
+    fileprivate static func err(_ code: ErrorCode, _ message: String = "m", _ location: SourceLocation? = nil) -> DriftlessError {
+        DriftlessError(code: code, message: message, location: location)
+    }
 }
 
 struct ErrorsTests {
@@ -33,15 +35,15 @@ struct ErrorsTests {
 
     // kills: description format drift (file:line: error[code]: message)
     @Test func descriptionFormat() {
-        let e = err(.relationDuplicate, "dup", SourceLocation(file: "schema/relations.yml", line: 12))
+        let e = Fixtures.err(.relationDuplicate, "dup", SourceLocation(file: "schema/relations.yml", line: 12))
         #expect(e.description == "schema/relations.yml:12: error[relation-duplicate]: dup")
-        #expect(err(.relationDuplicate, "dup").description == "error[relation-duplicate]: dup")
+        #expect(Fixtures.err(.relationDuplicate, "dup").description == "error[relation-duplicate]: dup")
     }
 
     // kills: location nil sorted first
     @Test func locatedErrorsSortBeforeUnlocated() {
-        let located = err(.pathOutsideProject, "z", SourceLocation(file: "z.yml", line: 1))
-        let unlocated = err(.configInvalidValue, "a")
+        let located = Fixtures.err(.pathOutsideProject, "z", SourceLocation(file: "z.yml", line: 1))
+        let unlocated = Fixtures.err(.configInvalidValue, "a")
         #expect(located < unlocated)
         #expect(!(unlocated < located))
     }
@@ -50,15 +52,15 @@ struct ErrorsTests {
     @Test func sameLocationOrdersByCodeRawValue() {
         let l = SourceLocation(file: "a.yml", line: 1)
         // declaration order: pathOutsideProject first; raw values: "config-invalid-value" < "path-outside-project"
-        #expect(err(.configInvalidValue, "m", l) < err(.pathOutsideProject, "m", l))
-        #expect(!(err(.pathOutsideProject, "m", l) < err(.configInvalidValue, "m", l)))
+        #expect(Fixtures.err(.configInvalidValue, "m", l) < Fixtures.err(.pathOutsideProject, "m", l))
+        #expect(!(Fixtures.err(.pathOutsideProject, "m", l) < Fixtures.err(.configInvalidValue, "m", l)))
     }
 
     // kills: message ignored as final tie-break
     @Test func sameCodeOrdersByMessage() {
         let l = SourceLocation(file: "a.yml", line: 1)
-        #expect(err(.relationDuplicate, "alpha", l) < err(.relationDuplicate, "beta", l))
-        #expect(!(err(.relationDuplicate, "alpha", l) < err(.relationDuplicate, "alpha", l)))
+        #expect(Fixtures.err(.relationDuplicate, "alpha", l) < Fixtures.err(.relationDuplicate, "beta", l))
+        #expect(!(Fixtures.err(.relationDuplicate, "alpha", l) < Fixtures.err(.relationDuplicate, "alpha", l)))
     }
 
     // kills: line compared as text ("10" < "2"), nil line sorted last, file compared by String.< or case-insensitively
@@ -74,9 +76,9 @@ struct ErrorsTests {
 
     // kills: Diagnostics keeping input order or duplicates
     @Test func diagnosticsSortsAndDeduplicates() {
-        let a = err(.relationUnknownTable, "t", SourceLocation(file: "r.yml", line: 2))
-        let b = err(.relationUnknownColumn, "c", SourceLocation(file: "r.yml", line: 10))
-        let c = err(.configInvalidValue, "x")
+        let a = Fixtures.err(.relationUnknownTable, "t", SourceLocation(file: "r.yml", line: 2))
+        let b = Fixtures.err(.relationUnknownColumn, "c", SourceLocation(file: "r.yml", line: 10))
+        let c = Fixtures.err(.configInvalidValue, "x")
         let d = Diagnostics([c, b, a, b, a, c])
         #expect(d.errors == [a, b, c])
         #expect(Diagnostics([b, a, c]).errors == d.errors)
@@ -84,8 +86,8 @@ struct ErrorsTests {
 
     // kills: description with trailing newline, CRLF, or not one line per error
     @Test func diagnosticsDescription() {
-        let a = err(.relationUnknownTable, "t", SourceLocation(file: "r.yml", line: 2))
-        let b = err(.configInvalidValue, "x")
+        let a = Fixtures.err(.relationUnknownTable, "t", SourceLocation(file: "r.yml", line: 2))
+        let b = Fixtures.err(.configInvalidValue, "x")
         let d = Diagnostics([b, a])
         #expect(d.description == a.description + "\n" + b.description)
         #expect(!d.description.hasSuffix("\n"))

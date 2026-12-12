@@ -5,25 +5,27 @@ import SchemaPipeline
 
 // MARK: - Helpers
 
-func path(_ raw: String) -> ProjectPath {
-    do { return try ProjectPath(raw) } catch { fatalError("invalid test path \(raw)") }
-}
-
-func failure(_ body: () throws(Diagnostics) -> some Any) -> Diagnostics? {
-    do {
-        _ = try body()
-        return nil
-    } catch {
-        return error
+enum TestSupport {
+    static func path(_ raw: String) -> ProjectPath {
+        do { return try ProjectPath(raw) } catch { fatalError("invalid test path \(raw)") }
     }
-}
 
-func codes(_ diagnostics: Diagnostics) -> Set<ErrorCode> {
-    Set(diagnostics.errors.map(\.code))
-}
+    static func failure(_ body: () throws(Diagnostics) -> some Any) -> Diagnostics? {
+        do {
+            _ = try body()
+            return nil
+        } catch {
+            return error
+        }
+    }
 
-func lines(_ text: String) -> [String] {
-    text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+    static func codes(_ diagnostics: Diagnostics) -> Set<ErrorCode> {
+        Set(diagnostics.errors.map(\.code))
+    }
+
+    static func lines(_ text: String) -> [String] {
+        text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+    }
 }
 
 // MARK: - In-memory file system
@@ -307,7 +309,7 @@ enum Example {
     /// Loads the config stored in `driftless.yml` of `fs`.
     static func load(_ fs: FakeFileSystem, runner: (any ProcessRunning)? = nil) throws -> (Pipeline, ProjectConfig) {
         let pipeline = Pipeline(fileSystem: fs, processRunner: runner)
-        let config = try pipeline.loadConfig(at: path("driftless.yml"))
+        let config = try pipeline.loadConfig(at: TestSupport.path("driftless.yml"))
         return (pipeline, config)
     }
 }

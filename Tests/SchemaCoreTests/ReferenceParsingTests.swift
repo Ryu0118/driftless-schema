@@ -21,22 +21,22 @@ struct CollectionPathTests {
     // kills: invalid names accepted (empty segment, leading digit/underscore/hyphen, dot, space, non-ASCII, padding)
     @Test(arguments: ["", "/", "a//b", "/a", "a/", "1abc", "_a", "-a", "a.b", "a b", " users", "users ", "a/1b", "\u{FC}ser", "a/b c", "a/./b", "a/../b"])
     func rejectsInvalid(text: String) {
-        let error = failure { () throws(DriftlessError) -> CollectionPath in try CollectionPath(parsing: text, location: nil) }
+        let error = TestSupport.failure { () throws(DriftlessError) -> CollectionPath in try CollectionPath(parsing: text, location: nil) }
         #expect(error?.code == .firestoreInvalidName, "expected rejection of \(text.debugDescription)")
     }
 
     // kills: location dropped from the diagnostic
     @Test func errorCarriesLocation() {
         let l = SourceLocation(file: "schema/relations.yml", line: 7)
-        let error = failure { () throws(DriftlessError) -> CollectionPath in try CollectionPath(parsing: "a//b", location: l) }
+        let error = TestSupport.failure { () throws(DriftlessError) -> CollectionPath in try CollectionPath(parsing: "a//b", location: l) }
         #expect(error?.location == l)
     }
 
     // kills: parent of a root collection non-nil, or parent dropping the wrong end
     @Test func parent() {
-        #expect(cpath("users").parent == nil)
-        #expect(cpath("users/bookmarks").parent == cpath("users"))
-        #expect(cpath("a/b/c").parent == cpath("a/b"))
+        #expect(TestSupport.cpath("users").parent == nil)
+        #expect(TestSupport.cpath("users/bookmarks").parent == TestSupport.cpath("users"))
+        #expect(TestSupport.cpath("a/b/c").parent == TestSupport.cpath("a/b"))
     }
 
     // kills: ordering by joined string, case-insensitive ordering, prefix not first
@@ -48,14 +48,14 @@ struct CollectionPathTests {
         ("a/z", "b"),
     ])
     func ordering(lhs: String, rhs: String) {
-        #expect(cpath(lhs) < cpath(rhs))
-        #expect(!(cpath(rhs) < cpath(lhs)))
-        #expect(!(cpath(lhs) < cpath(lhs)))
+        #expect(TestSupport.cpath(lhs) < TestSupport.cpath(rhs))
+        #expect(!(TestSupport.cpath(rhs) < TestSupport.cpath(lhs)))
+        #expect(!(TestSupport.cpath(lhs) < TestSupport.cpath(lhs)))
     }
 
     // kills: case-folding in equality
     @Test func caseSensitive() {
-        #expect(cpath("users") != cpath("Users"))
+        #expect(TestSupport.cpath("users") != TestSupport.cpath("Users"))
     }
 }
 
@@ -84,14 +84,14 @@ struct SQLReferenceParsingTests {
     // kills: wrong part count / empty part accepted; wrong error code
     @Test(arguments: ["", "main", "main.users", "a.b.c.d", "main..id", ".users.id", "main.users.", "..", "..."])
     func columnReferenceRejects(text: String) {
-        let error = failure { () throws(DriftlessError) -> SQLColumnReference in try SQLColumnReference(parsing: text, location: nil) }
+        let error = TestSupport.failure { () throws(DriftlessError) -> SQLColumnReference in try SQLColumnReference(parsing: text, location: nil) }
         #expect(error?.code == .configInvalidValue, "expected rejection of \(text.debugDescription)")
     }
 
     // kills: location dropped
     @Test func columnReferenceErrorLocation() {
         let l = SourceLocation(file: "schema/relations.yml", line: 4)
-        let error = failure { () throws(DriftlessError) -> SQLColumnReference in try SQLColumnReference(parsing: "a.b", location: l) }
+        let error = TestSupport.failure { () throws(DriftlessError) -> SQLColumnReference in try SQLColumnReference(parsing: "a.b", location: l) }
         #expect(error?.location == l)
     }
 
@@ -103,8 +103,8 @@ struct SQLReferenceParsingTests {
         ("B.a.a", "a.a.a"),
     ])
     func columnReferenceOrdering(lhs: String, rhs: String) {
-        #expect(colRef(lhs) < colRef(rhs))
-        #expect(!(colRef(rhs) < colRef(lhs)))
+        #expect(TestSupport.colRef(lhs) < TestSupport.colRef(rhs))
+        #expect(!(TestSupport.colRef(rhs) < TestSupport.colRef(lhs)))
     }
 
     // kills: table reference parse accepting 1 or 3 parts, empty parts
@@ -113,7 +113,7 @@ struct SQLReferenceParsingTests {
         #expect(t == SQLTableReference(database: "main", table: "users"))
         #expect(t.description == "main.users")
         for bad in ["", "main", "main.users.id", ".users", "main.", "."] {
-            let error = failure { () throws(DriftlessError) -> SQLTableReference in try SQLTableReference(parsing: bad, location: nil) }
+            let error = TestSupport.failure { () throws(DriftlessError) -> SQLTableReference in try SQLTableReference(parsing: bad, location: nil) }
             #expect(error?.code == .configInvalidValue, "expected rejection of \(bad.debugDescription)")
         }
     }
@@ -153,19 +153,19 @@ struct FirestoreSchemaQueryTests {
             coll("posts", [coll("tags", id: "postTagId")]),
             coll("users", [coll("tags", id: "userTagId")]),
         ])
-        #expect(schema.collection(at: cpath("posts/tags"))?.documentID.name == "postTagId")
-        #expect(schema.collection(at: cpath("users/tags"))?.documentID.name == "userTagId")
-        #expect(schema.collection(at: cpath("tags")) == nil)
+        #expect(schema.collection(at: TestSupport.cpath("posts/tags"))?.documentID.name == "postTagId")
+        #expect(schema.collection(at: TestSupport.cpath("users/tags"))?.documentID.name == "userTagId")
+        #expect(schema.collection(at: TestSupport.cpath("tags")) == nil)
     }
 
     // kills: lookup being case-insensitive, accepting nonexistent or too-deep paths
     @Test func lookupMisses() {
         let schema = FirestoreSchema(collections: [coll("users", [coll("bookmarks")])])
-        #expect(schema.collection(at: cpath("Users")) == nil)
-        #expect(schema.collection(at: cpath("users/nope")) == nil)
-        #expect(schema.collection(at: cpath("users/bookmarks/deeper")) == nil)
-        #expect(schema.collection(at: cpath("users/bookmarks"))?.name == "bookmarks")
-        #expect(FirestoreSchema(collections: []).collection(at: cpath("users")) == nil)
+        #expect(schema.collection(at: TestSupport.cpath("Users")) == nil)
+        #expect(schema.collection(at: TestSupport.cpath("users/nope")) == nil)
+        #expect(schema.collection(at: TestSupport.cpath("users/bookmarks/deeper")) == nil)
+        #expect(schema.collection(at: TestSupport.cpath("users/bookmarks"))?.name == "bookmarks")
+        #expect(FirestoreSchema(collections: []).collection(at: TestSupport.cpath("users")) == nil)
         #expect(FirestoreSchema(collections: []).allCollections().isEmpty)
     }
 }

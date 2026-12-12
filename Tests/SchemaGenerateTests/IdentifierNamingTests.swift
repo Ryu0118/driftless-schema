@@ -2,7 +2,7 @@ import SchemaCore
 import SchemaGenerate
 import Testing
 
-@Suite("IdentifierNaming")
+@Suite("Schema name to identifier conversion")
 struct IdentifierNamingTests {
     struct WordsCase: Sendable, CustomTestStringConvertible {
         let raw: String
