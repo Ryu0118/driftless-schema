@@ -14,6 +14,8 @@ struct ManagedRulesPlan {
     let adopting: Set<CollectionPath>
     /// Every problem found so far.
     private(set) var errors: [DriftlessError] = []
+    /// Every non-fatal problem found so far.
+    private(set) var warnings: [DriftlessWarning] = []
     /// Begin line index -> (end line index, replacement lines).
     private var replacements: [Int: (end: Int, lines: [String])] = [:]
     /// Line index -> regions to insert before that line, in schema order.
@@ -49,6 +51,17 @@ struct ManagedRulesPlan {
                 continue
             }
             let rendered = ManagedRegionRenderer.lines(path: region.path, schema: schema, enclosing: enclosing, indent: region.indent)
+            if !adopting.contains(region.path), let violation = RegionShape.violation(
+                in: lines, region: region, expectedMatch: String(rendered[1].dropFirst(region.indent.count))
+            ) {
+                report(
+                    .rulesManagedRegionHandWritten,
+                    "region '\(region.path)' holds \(violation.construct), which 'generate' would not reproduce; "
+                        + "review it, then run 'driftless generate --adopt \(region.path)' to replace the region",
+                    line: violation.line
+                )
+                continue
+            }
             replacements[region.begin] = (region.end, rendered)
         }
     }
@@ -66,10 +79,24 @@ struct ManagedRulesPlan {
         }
     }
 
-    /// Plans a region for every managed collection that has neither a region nor a `match`.
+    /// Reports every path in `adopting` that names no region.
+    mutating func checkAdopted(_ regions: [ManagedRegion]) {
+        let present = Set(regions.map(\.path))
+        for path in adopting.sorted() where !present.contains(path) {
+            report(.rulesManagedAdoptUnmatched, "--adopt names '\(path)', but the rules file has no region for it", line: nil)
+        }
+    }
+
+    /// Plans a region for every managed collection that has neither a region nor a `match`, and
+    /// warns about each `rules:` block left unused because a hand-written `match` covers it.
     mutating func appendMissing(besides regions: [ManagedRegion]) {
-        let covered = Set(regions.map(\.path)).union(coveredByMatches())
-        for located in schema.allCollections() where Self.isManaged(located.collection) && !covered.contains(located.path) {
+        let regionPaths = Set(regions.map(\.path))
+        let matched = coveringMatchLines()
+        for located in schema.allCollections() where Self.isManaged(located.collection) && !regionPaths.contains(located.path) {
+            if let line = matched[located.path] {
+                warnIfUnused(located, line: line)
+                continue
+            }
             let (block, enclosing) = container(for: located.path)
             let indent = ManagedMarkerScanner.indent(of: lines[block.close - 1]) + "  "
             let rendered = ManagedRegionRenderer.lines(path: located.path, schema: schema, enclosing: enclosing, indent: indent)
@@ -105,15 +132,32 @@ extension ManagedRulesPlan {
         return segments
     }
 
-    private func coveredByMatches() -> Set<CollectionPath> {
+    /// Each collection a hand-written `match` resolves to, with the line of the first such match.
+    private func coveringMatchLines() -> [CollectionPath: Int] {
         let walker = RulesPathWalker(schema: schema, file: file, options: RulesCheckOptions(allowCatchAll: true))
-        var covered: Set<CollectionPath> = []
+        var lines: [CollectionPath: Int] = [:]
         for match in structure.matches {
-            if case let .resolved(collections) = walker.walk(match) {
-                covered.formUnion(collections.map(\.path))
+            guard case let .resolved(collections) = walker.walk(match) else {
+                continue
+            }
+            for collection in collections {
+                lines[collection.path] = min(lines[collection.path] ?? match.line, match.line)
             }
         }
-        return covered
+        return lines
+    }
+
+    private mutating func warnIfUnused(_ located: LocatedCollection, line: Int) {
+        guard located.collection.access == .client, located.collection.rules != nil else {
+            return
+        }
+        warnings.append(DriftlessWarning(
+            code: .rulesManagedRulesUnused,
+            message: "collection '\(located.path)' has a 'rules:' block, but a hand-written match covers it, "
+                + "so no region is generated; remove that match, or wrap it in markers and run "
+                + "'driftless generate --adopt \(located.path)'",
+            location: SourceLocation(file: file, line: line)
+        ))
     }
 
     /// The deepest hand-written ancestor match whose `}` is alone on its line, else the documents root.

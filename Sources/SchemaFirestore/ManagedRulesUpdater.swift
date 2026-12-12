@@ -45,13 +45,14 @@ public enum ManagedRulesUpdater {
             throw Diagnostics([error])
         }
         var plan = ManagedRulesPlan(lines: lines, schema: schema, structure: structure, file: file.description, adopting: adopting)
+        plan.checkAdopted(regions)
         plan.place(regions)
         plan.checkPredicates()
         plan.appendMissing(besides: regions)
         guard plan.errors.isEmpty else {
             throw Diagnostics(plan.errors)
         }
-        return ManagedRulesUpdate(text: plan.render(), warnings: [])
+        return ManagedRulesUpdate(text: plan.render(), warnings: plan.warnings)
     }
 }
 
