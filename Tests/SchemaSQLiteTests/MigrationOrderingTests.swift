@@ -2,11 +2,11 @@ import SchemaCore
 import SchemaSQLite
 import Testing
 
-@Suite("MigrationOrdering")
+@Suite("Ordering migration files")
 struct MigrationOrderingTests {
     private func order(_ names: [String], origin: ProjectPath? = nil) -> Result<MigrationSet, DriftlessError> {
-        capture { () throws(DriftlessError) in
-            try MigrationOrdering.order(names.map { file($0, "-- \($0)") }, database: "main", origin: origin)
+        TestSupport.capture { () throws(DriftlessError) in
+            try MigrationOrdering.order(names.map { TestSupport.file($0, "-- \($0)") }, database: "main", origin: origin)
         }
     }
 
@@ -16,6 +16,28 @@ struct MigrationOrderingTests {
 
     private func errorCode(_ names: [String]) -> ErrorCode? {
         if case let .failure(error) = order(names) {
+            return error.code
+        }
+        return nil
+    }
+
+    private func orderAllowingDuplicates(_ names: [String]) -> Result<MigrationSet, DriftlessError> {
+        TestSupport.capture { () throws(DriftlessError) in
+            try MigrationOrdering.order(
+                names.map { TestSupport.file($0, "-- \($0)") },
+                database: "main",
+                origin: nil,
+                allowDuplicatePrefixes: true
+            )
+        }
+    }
+
+    private func orderedNamesAllowingDuplicates(_ names: [String]) throws -> [String] {
+        try orderAllowingDuplicates(names).get().files.map(\.name)
+    }
+
+    private func errorCodeAllowingDuplicates(_ names: [String]) -> ErrorCode? {
+        if case let .failure(error) = orderAllowingDuplicates(names) {
             return error.code
         }
         return nil
@@ -39,15 +61,15 @@ struct MigrationOrderingTests {
 
     // kills: file contents are dropped or swapped between names while sorting
     @Test func contentsStayAttachedToNames() throws {
-        let files = [file("0002_b.sql", "B"), file("0001_a.sql", "A")]
+        let files = [TestSupport.file("0002_b.sql", "B"), TestSupport.file("0001_a.sql", "A")]
         let set = try MigrationOrdering.order(files, database: "main", origin: nil)
-        #expect(set.files == [file("0001_a.sql", "A"), file("0002_b.sql", "B")])
+        #expect(set.files == [TestSupport.file("0001_a.sql", "A"), TestSupport.file("0002_b.sql", "B")])
     }
 
     // kills: database name or origin is not carried into the set
     @Test func carriesDatabaseAndOrigin() throws {
         let origin = ProjectPath(components: ["db", "main", "migrations"])
-        let set = try MigrationOrdering.order([file("0001_a.sql", "")], database: "analytics", origin: origin)
+        let set = try MigrationOrdering.order([TestSupport.file("0001_a.sql", "")], database: "analytics", origin: origin)
         #expect(set.database == "analytics")
         #expect(set.origin == origin)
     }
@@ -152,35 +174,13 @@ struct MigrationOrderingTests {
 
     // kills: ordering the same input twice gives different results
     @Test func orderingIsDeterministic() throws {
-        let files = [file("0003_c.sql", "c"), file("0001_a.sql", "a"), file("README.md", "x"), file("0002_b.sql", "b")]
+        let files = [TestSupport.file("0003_c.sql", "c"), TestSupport.file("0001_a.sql", "a"), TestSupport.file("README.md", "x"), TestSupport.file("0002_b.sql", "b")]
         let first = try MigrationOrdering.order(files, database: "main", origin: nil)
         let second = try MigrationOrdering.order(files, database: "main", origin: nil)
         #expect(first == second)
     }
 
     // MARK: allowDuplicatePrefixes
-
-    private func orderAllowingDuplicates(_ names: [String]) -> Result<MigrationSet, DriftlessError> {
-        capture { () throws(DriftlessError) in
-            try MigrationOrdering.order(
-                names.map { file($0, "-- \($0)") },
-                database: "main",
-                origin: nil,
-                allowDuplicatePrefixes: true
-            )
-        }
-    }
-
-    private func orderedNamesAllowingDuplicates(_ names: [String]) throws -> [String] {
-        try orderAllowingDuplicates(names).get().files.map(\.name)
-    }
-
-    private func errorCodeAllowingDuplicates(_ names: [String]) -> ErrorCode? {
-        if case let .failure(error) = orderAllowingDuplicates(names) {
-            return error.code
-        }
-        return nil
-    }
 
     // kills: the flag is ignored, so a shared numeric prefix is still rejected
     @Test func sharedPrefixIsAcceptedWhenAllowed() throws {
@@ -254,16 +254,16 @@ struct MigrationOrderingTests {
 
     // kills: file contents are dropped or swapped between files that share a prefix
     @Test func contentsStayAttachedToNamesWhenPrefixesCollide() throws {
-        let files = [file("0001_b.sql", "B"), file("0001_a.sql", "A"), file("0001_c.sql", "C")]
+        let files = [TestSupport.file("0001_b.sql", "B"), TestSupport.file("0001_a.sql", "A"), TestSupport.file("0001_c.sql", "C")]
         let set = try MigrationOrdering.order(files, database: "main", origin: nil, allowDuplicatePrefixes: true)
-        #expect(set.files == [file("0001_a.sql", "A"), file("0001_b.sql", "B"), file("0001_c.sql", "C")])
+        #expect(set.files == [TestSupport.file("0001_a.sql", "A"), TestSupport.file("0001_b.sql", "B"), TestSupport.file("0001_c.sql", "C")])
     }
 
     // kills: database name or origin is lost on the allow-duplicates path
     @Test func carriesDatabaseAndOriginWhenAllowed() throws {
         let origin = ProjectPath(components: ["db", "main", "migrations"])
         let set = try MigrationOrdering.order(
-            [file("0001_b.sql", ""), file("0001_a.sql", "")],
+            [TestSupport.file("0001_b.sql", ""), TestSupport.file("0001_a.sql", "")],
             database: "analytics",
             origin: origin,
             allowDuplicatePrefixes: true
@@ -326,9 +326,9 @@ struct MigrationOrderingTests {
     ])
     func sharedPrefixIsRejectedByDefaultAndWhenExplicitlyFalse(names: [String]) {
         #expect(errorCode(names) == .migrationDuplicatePrefix)
-        let explicit = capture { () throws(DriftlessError) in
+        let explicit = TestSupport.capture { () throws(DriftlessError) in
             try MigrationOrdering.order(
-                names.map { file($0, "") },
+                names.map { TestSupport.file($0, "") },
                 database: "main",
                 origin: nil,
                 allowDuplicatePrefixes: false
@@ -343,14 +343,14 @@ struct MigrationOrderingTests {
 
     // kills: ordering with the flag set gives different results for the same input
     @Test func orderingWhenAllowedIsDeterministic() throws {
-        let files = [file("0002_b.sql", "b"), file("0001_b.sql", "b1"), file("0001_a.sql", "a1"), file("0002_a.sql", "a")]
+        let files = [TestSupport.file("0002_b.sql", "b"), TestSupport.file("0001_b.sql", "b1"), TestSupport.file("0001_a.sql", "a1"), TestSupport.file("0002_a.sql", "a")]
         let first = try MigrationOrdering.order(files, database: "main", origin: nil, allowDuplicatePrefixes: true)
         let second = try MigrationOrdering.order(files, database: "main", origin: nil, allowDuplicatePrefixes: true)
         #expect(first == second)
     }
 }
 
-@Suite("MigrationPreprocessor")
+@Suite("Preprocessing migration SQL")
 struct MigrationPreprocessorTests {
     private let marker = "--> statement-breakpoint"
 
