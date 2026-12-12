@@ -10,6 +10,8 @@ struct OutputPlanner {
     let scope: GenerationScope
     /// The updated rules file when `firestore.manageRules` is on.
     var managedRules: GeneratedFile?
+    /// Non-fatal diagnostics of the run, passed through to the plan.
+    var warnings: [DriftlessWarning] = []
 
     /// Every configured output in scope, sorted by path. The diagram directory is owned only
     /// when diagrams are in scope, so a narrower run never treats diagram pages as stale.
@@ -42,6 +44,6 @@ struct OutputPlanner {
             owned.append(diagrams.directory)
         }
         try collector.throwIfFailed()
-        return GenerationPlan(files: files.sorted(), ownedDirectories: owned)
+        return GenerationPlan(files: files.sorted(), ownedDirectories: owned, warnings: warnings)
     }
 }

@@ -47,7 +47,9 @@ public struct Pipeline: Sendable {
         config: ProjectConfig, scope: GenerationScope = .all, adopting: Set<CollectionPath> = []
     ) throws(Diagnostics) -> GenerationPlan {
         let built = try ModelBuilder(fileSystem: fileSystem, config: config, adopting: adopting).buildWithManagedRules()
-        return try OutputPlanner(model: built.model, outputs: config.outputs, scope: scope, managedRules: built.managedRules).plan()
+        return try OutputPlanner(
+            model: built.model, outputs: config.outputs, scope: scope, managedRules: built.managedRules, warnings: built.warnings
+        ).plan()
     }
 
     /// Writes changed files only (unchanged bytes are not rewritten, preserving mtimes) and

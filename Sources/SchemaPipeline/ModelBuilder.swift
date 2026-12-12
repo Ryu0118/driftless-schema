@@ -15,9 +15,11 @@ struct ModelBuilder {
         try buildWithManagedRules().model
     }
 
-    /// Like `build`, plus the updated rules file when `firestore.manageRules` is on.
-    func buildWithManagedRules() throws(Diagnostics) -> (model: SchemaModel, managedRules: GeneratedFile?) {
+    /// Like `build`, plus the updated rules file when `firestore.manageRules` is on and the
+    /// warnings found while updating it.
+    func buildWithManagedRules() throws(Diagnostics) -> (model: SchemaModel, managedRules: GeneratedFile?, warnings: [DriftlessWarning]) {
         var collector = DiagnosticCollector()
+        reportAdoptWithoutManagedRules(collector: &collector)
         var derived: [DerivedDatabase] = []
         for database in config.databases {
             if let result = derive(database, collector: &collector) {
@@ -25,7 +27,7 @@ struct ModelBuilder {
             }
         }
         let declared = readOverlay(collector: &collector)
-        let (firestore, managedRules) = readFirestore(collector: &collector)
+        let (firestore, managedRules, warnings) = readFirestore(collector: &collector)
         let sourcesLoaded = derived.count == config.databases.count
             && (config.relations == nil || declared != nil)
             && (config.firestore == nil || firestore != nil)
@@ -41,7 +43,7 @@ struct ModelBuilder {
             } ?? []
         }
         try collector.throwIfFailed()
-        return (SchemaModel(databases: derived.map(\.database), firestore: firestore, relations: relations), managedRules)
+        return (SchemaModel(databases: derived.map(\.database), firestore: firestore, relations: relations), managedRules, warnings)
     }
 
     // MARK: SQL databases
@@ -119,9 +121,9 @@ struct ModelBuilder {
     /// Parses the Firestore schema and, when configured, checks the rules file against it.
     /// The rules file is parsed even when the schema is invalid, so syntax errors still surface.
     /// With `manageRules`, the managed regions are updated first and the check runs on the result.
-    private func readFirestore(collector: inout DiagnosticCollector) -> (FirestoreSchema?, GeneratedFile?) {
+    private func readFirestore(collector: inout DiagnosticCollector) -> (FirestoreSchema?, GeneratedFile?, [DriftlessWarning]) {
         guard let section = config.firestore else {
-            return (nil, nil)
+            return (nil, nil, [])
         }
         let schema = readText(at: section.schema, collector: &collector).flatMap { text in
             collector.runAll { () throws(Diagnostics) in
@@ -129,17 +131,19 @@ struct ModelBuilder {
             }
         }
         guard let rulesFile = section.rules, var text = readText(at: rulesFile, collector: &collector) else {
-            return (schema, nil)
+            return (schema, nil, [])
         }
         var managed: GeneratedFile?
+        var warnings: [DriftlessWarning] = []
         if section.manageRules {
             guard let schema, let updated = collector.runAll({ () throws(Diagnostics) in
                 try ManagedRulesUpdater.update(rules: text, schema: schema, file: rulesFile, adopting: adopting)
             }) else {
-                return (schema, nil)
+                return (schema, nil, [])
             }
             text = updated.text
             managed = GeneratedFile(path: rulesFile, contents: updated.text)
+            warnings = updated.warnings
         }
         let matches = collector.run { () throws(DriftlessError) in
             try RulesParser.parse(text, file: rulesFile)
@@ -148,7 +152,22 @@ struct ModelBuilder {
             let options = RulesCheckOptions(allowCatchAll: section.rulesOptions.allowCatchAll)
             collector.append(RulesConsistencyChecker.check(matches: matches, schema: schema, file: rulesFile, options: options))
         }
-        return (schema, managed)
+        return (schema, managed, warnings)
+    }
+
+    /// `--adopt` names regions, which exist only with `firestore.manageRules`.
+    private func reportAdoptWithoutManagedRules(collector: inout DiagnosticCollector) {
+        guard config.firestore?.manageRules != true else {
+            return
+        }
+        let location = config.firestore?.rules.map { SourceLocation(file: $0.description) }
+        for path in adopting.sorted() {
+            collector.append([DriftlessError(
+                code: .rulesManagedAdoptUnmatched,
+                message: "--adopt names '\(path)', but managed rules regions are off (firestore.manageRules)",
+                location: location
+            )])
+        }
     }
 
     private func readText(at path: ProjectPath, collector: inout DiagnosticCollector) -> String? {

@@ -28,9 +28,34 @@ extension DriftlessCommand {
         @Flag(help: "Re-run configured Drizzle export commands before generating.")
         var refreshDrizzle = false
 
+        @Option(
+            name: .customLong("adopt"),
+            help: ArgumentHelp(
+                "Rewrite the managed rules region of this collection path even when it holds hand-written content. Repeatable.",
+                valueName: "path"
+            )
+        )
+        var adopt: [String] = []
+
+        func validate() throws {
+            _ = try adoptedPaths()
+        }
+
         func run() throws {
             let session = try Session(configOption: options.config, allowProcesses: refreshDrizzle)
-            try session.generate(scope: .all, refreshDrizzle: refreshDrizzle)
+            try session.generate(scope: .all, refreshDrizzle: refreshDrizzle, adopting: adoptedPaths())
+        }
+
+        private func adoptedPaths() throws -> Set<CollectionPath> {
+            var paths: Set<CollectionPath> = []
+            for text in adopt {
+                do {
+                    try paths.insert(CollectionPath(parsing: text, location: nil))
+                } catch {
+                    throw ValidationError("--adopt: \(error.message)")
+                }
+            }
+            return paths
         }
     }
 
