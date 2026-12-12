@@ -4,13 +4,14 @@ public import SchemaCore
 /// hand-written `firestore.rules` in sync with the schema's `rules:` blocks and `access: locked`
 /// collections. Text outside the markers is never changed. See `docs/managed-rules.md`.
 public enum ManagedRulesUpdater {
-    /// Returns the updated rules text: every region rewritten from the schema, and a region
-    /// appended for each collection with a `rules:` block (or `access: locked`) that has neither a
-    /// region nor a `match` resolving to it. Applying it to its own result returns the same text.
+    /// Returns the updated rules text: every region rewritten from the schema (each must have the
+    /// generated shape), and a region appended for each collection with a `rules:` block (or
+    /// `access: locked`) that has neither a region nor a `match` resolving to it. Applying it to its
+    /// own result returns the same text.
     ///
     /// Throws (all reported together, located in `file`): `.rulesSyntaxError`,
     /// `.rulesManagedMarkerInvalid`, `.rulesManagedRegionOrphaned`,
-    /// `.rulesManagedRegionMisplaced`, `.rulesUnknownPredicate`.
+    /// `.rulesManagedRegionMisplaced`, `.rulesUnknownPredicate`, `.rulesManagedRegionHandWritten`.
     public static func update(rules source: String, schema: FirestoreSchema, file: ProjectPath) throws(Diagnostics) -> String {
         try update(rules: source, schema: schema, file: file, adopting: []).text
     }

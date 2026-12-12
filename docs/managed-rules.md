@@ -26,7 +26,8 @@ keeps one managed region per such collection in sync. Complex conditions stay ha
 - **Verification.** The rules file is treated as an output: `generate` computes the updated text
   (regions rewritten, missing regions appended) and writes it when it differs; `check` compares it
   with the file on disk and reports `modified firestore.rules (first difference at line N)`, exit 1.
-  Structural problems (bad markers, orphaned or misplaced regions, unknown predicates) are input
+  Structural problems (bad markers, orphaned or misplaced regions, unknown predicates, hand-written
+  content in a region, `--adopt` paths without a region) are input
   errors, exit 2, and `generate` writes nothing.
 - **Coverage.** The existing consistency check runs on the updated text, so a managed region counts as
   the `match` of its collection, and a server collection is still never exposed.
@@ -175,12 +176,14 @@ shape when it is empty, or when all of the following hold:
    is one or more of `read`, `create`, `update`, `delete`, `write` separated by `, `. A statement
    ends at the first line ending with `;`. A continuation line starts with `&&`. Every statement is
    ended before the closing `}`.
-4. No line holds a comment: `//` or `/*` outside a quoted string.
+4. No line holds a comment: `//` or `/*` outside a quoted string (`'` or `"`; a backslash escapes
+   the next character).
 
 Anything else is **hand-written content**: for example a nested `match`, a `function`, a comment, a
 `get` or `list` operation, an `allow` without `if`, or a `match` line whose wildcard names differ from
 the schema's `docId.name`s. A region that already equals what `generate` would write is left
-unchanged and never reported.
+unchanged and never reported. Region content is not parsed as part of the hand-written file, so
+unbalanced braces inside a region are hand-written content, not `rules-syntax-error`.
 
 For a region with hand-written content, every command that loads the inputs (`validate`,
 `generate`, `render`, `check`) fails with `rules-managed-region-hand-written` (exit 2) and writes
@@ -198,7 +201,7 @@ Consequences:
 rewrites the named regions even when their content is hand-written. Content that is dropped this way
 is gone: review the diff. Other regions keep the rule above. Naming a path that has no region in the
 rules file (or using `--adopt` without `manageRules`) is `rules-managed-adopt-unmatched` (exit 2), so
-a typo is not silently ignored. Only `generate` accepts `--adopt`; a malformed path is a usage error
+a typo is not silently ignored (one error per path, located in the rules file without a line). Only `generate` accepts `--adopt`; a malformed path is a usage error
 (exit 64).
 
 **Unused `rules:` blocks.** When a collection has a `rules:` block, no region, and a hand-written
@@ -212,7 +215,8 @@ unaffected:
 
 The line is that of the first such `match` in source order, in the rules file as read (before any
 region is appended). Warnings are sorted like errors and are
-printed only when the run reports no error. `access: locked` collections are not warned about.
+printed only when the run reports no error. `access: locked` collections are not warned about, and
+nothing is warned without `manageRules`.
 
 ## Error codes
 
