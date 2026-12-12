@@ -42,8 +42,8 @@ public struct Pipeline: Sendable {
 
     /// Builds the model and renders every requested output into memory.
     public func plan(config: ProjectConfig, scope: GenerationScope = .all) throws(Diagnostics) -> GenerationPlan {
-        let model = try buildModel(config: config)
-        return try OutputPlanner(model: model, outputs: config.outputs, scope: scope).plan()
+        let built = try ModelBuilder(fileSystem: fileSystem, config: config).buildWithManagedRules()
+        return try OutputPlanner(model: built.model, outputs: config.outputs, scope: scope, managedRules: built.managedRules).plan()
     }
 
     /// Writes changed files only (unchanged bytes are not rewritten, preserving mtimes) and

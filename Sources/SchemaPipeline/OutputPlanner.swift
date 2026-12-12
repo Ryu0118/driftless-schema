@@ -8,6 +8,8 @@ struct OutputPlanner {
     let model: SchemaModel
     let outputs: OutputsConfig
     let scope: GenerationScope
+    /// The updated rules file when `firestore.manageRules` is on.
+    var managedRules: GeneratedFile?
 
     /// Every configured output in scope, sorted by path. The diagram directory is owned only
     /// when diagrams are in scope, so a narrower run never treats diagram pages as stale.
@@ -29,6 +31,9 @@ struct OutputPlanner {
                     try [TypeScriptAccessorEmitter.emit(model: model, options: options)]
                 } ?? []
             }
+        }
+        if scope.contains(.rules), let managedRules {
+            files.append(managedRules)
         }
         if scope.contains(.diagrams), let diagrams = outputs.diagrams {
             files += collector.runAll { () throws(Diagnostics) in
