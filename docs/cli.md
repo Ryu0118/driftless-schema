@@ -20,12 +20,13 @@ driftless <subcommand> [--config <path>]
 |---|---|
 | `-c`, `--config <path>` | Path to the configuration file, default `driftless.yml`. Its directory becomes the project root, so `driftless check --config examples/blog/driftless.yml` works from the repository root. |
 | `--refresh-drizzle` | `generate` only. See [Drizzle](inputs.md#drizzle). |
+| `--adopt <path>` | `generate` only, repeatable. Rewrites the managed region of the collection at `<path>` (for example `users/notes`) even when it holds hand-written content. See [adopting hand-written content](managed-rules.md#adopting-hand-written-content). |
 | `-h`, `--help` | Help for the tool or a subcommand. `driftless help <subcommand>` works too. |
 
 Output:
 
 - stdout lists actions one per line, sorted by path: `wrote <path>` and `removed <path>` for `generate` and `render`; `missing <path>`, `modified <path> (first difference at line N)`, and `unexpected <path>` for `check`, followed by `run 'driftless generate' and commit the result`.
-- stderr carries diagnostics as `<file>:<line>: error[<code>]: <message>`, sorted, with project-relative paths.
+- stderr carries diagnostics as `<file>:<line>: error[<code>]: <message>`, sorted, with project-relative paths. When there is no error, it carries warnings as `<file>:<line>: warning[<code>]: <message>`, sorted; warnings never change the exit code.
 
 ### Exit codes
 
@@ -33,7 +34,7 @@ Output:
 |---|---|---|
 | 0 | Success. For `check`: no drift. | |
 | 1 | `check` found drift. | An output was not regenerated, an unexpected file is in the diagram directory, or a generated file was checked out with CRLF line endings. |
-| 2 | Invalid inputs. | A migration fails, a FOREIGN KEY dangles, a declared relation is stale, a Firestore reference is unknown, a rules violation, a malformed or orphaned managed rules region, an identifier collision, a bad diagram group. |
+| 2 | Invalid inputs. | A migration fails, a FOREIGN KEY dangles, a declared relation is stale, a Firestore reference is unknown, a rules violation, a malformed or orphaned managed rules region, hand-written content in a managed region, an identifier collision, a bad diagram group. |
 | 3 | Invalid configuration. | `driftless.yml` is missing or invalid, or a path is absolute or escapes the project root. |
 | 4 | Environment problem. | A file cannot be read or written, the system SQLite is older than 3.37, or a Drizzle refresh command failed. |
 | 64 | Command-line usage error. | An unknown subcommand or flag. |
