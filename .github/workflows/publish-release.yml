@@ -1,0 +1,29 @@
+name: Publish Release
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Package release assets
+        run: scripts/package-release.sh "$VERSION" "$RUNNER_TEMP/release-assets"
+        env:
+          VERSION: ${{ github.ref_name }}
+
+      - name: Create GitHub Release
+        run: gh release create "$VERSION" "$RUNNER_TEMP"/release-assets/* --title "$VERSION" --generate-notes
+        env:
+          VERSION: ${{ github.ref_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
