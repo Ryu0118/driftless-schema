@@ -7,6 +7,8 @@ struct ScopeContext {
     let hasFirestore: Bool
     /// Names of the declared databases.
     let databases: Set<String>
+    /// The rules file and the line of its key when `firestore.manageRules` makes it an output.
+    var managedRules: (path: ProjectPath, line: Int?)?
 }
 
 /// Reads one `outputs.swift` or `outputs.typescript` entry.

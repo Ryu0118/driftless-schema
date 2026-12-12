@@ -19,7 +19,10 @@ enum ProjectConfigReader {
         let databases = mapping.value("databases").map { DatabaseConfigReader.read($0, reader: &reader) } ?? []
         let relations = mapping.value("relations").map { reader.path($0, what: "relations") }
         let firestore = mapping.value("firestore").map { FirestoreConfigReader.read($0, reader: &reader) }
-        let context = ScopeContext(hasFirestore: firestore != nil, databases: Set(databases.map(\.name)))
+        var context = ScopeContext(hasFirestore: firestore != nil, databases: Set(databases.map(\.name)))
+        if let section = firestore ?? nil, section.manageRules, let rules = section.rules {
+            context.managedRules = (rules, mapping.value("firestore")?["rules"].flatMap { reader.line($0) })
+        }
         let outputs = mapping.value("outputs").map { OutputsConfigReader.read($0, context: context, reader: &reader) } ?? OutputsConfig()
         guard reader.errors.isEmpty, let version, let outputs else {
             return nil
