@@ -157,6 +157,197 @@ struct MigrationOrderingTests {
         let second = try MigrationOrdering.order(files, database: "main", origin: nil)
         #expect(first == second)
     }
+
+    // MARK: allowDuplicatePrefixes
+
+    private func orderAllowingDuplicates(_ names: [String]) -> Result<MigrationSet, DriftlessError> {
+        capture { () throws(DriftlessError) in
+            try MigrationOrdering.order(
+                names.map { file($0, "-- \($0)") },
+                database: "main",
+                origin: nil,
+                allowDuplicatePrefixes: true
+            )
+        }
+    }
+
+    private func orderedNamesAllowingDuplicates(_ names: [String]) throws -> [String] {
+        try orderAllowingDuplicates(names).get().files.map(\.name)
+    }
+
+    private func errorCodeAllowingDuplicates(_ names: [String]) -> ErrorCode? {
+        if case let .failure(error) = orderAllowingDuplicates(names) {
+            return error.code
+        }
+        return nil
+    }
+
+    // kills: the flag is ignored, so a shared numeric prefix is still rejected
+    @Test func sharedPrefixIsAcceptedWhenAllowed() throws {
+        #expect(try orderedNamesAllowingDuplicates(["0013_b.sql", "0013_a.sql"]) == ["0013_a.sql", "0013_b.sql"])
+    }
+
+    // kills: files sharing a prefix keep the listing order instead of being sorted by the whole name
+    @Test(arguments: [
+        ["0013_a.sql", "0013_b.sql", "0013_c.sql"],
+        ["0013_a.sql", "0013_c.sql", "0013_b.sql"],
+        ["0013_b.sql", "0013_a.sql", "0013_c.sql"],
+        ["0013_b.sql", "0013_c.sql", "0013_a.sql"],
+        ["0013_c.sql", "0013_a.sql", "0013_b.sql"],
+        ["0013_c.sql", "0013_b.sql", "0013_a.sql"],
+    ])
+    func threeFilesSharingAPrefixAreSortedByName(input: [String]) throws {
+        #expect(try orderedNamesAllowingDuplicates(input) == ["0013_a.sql", "0013_b.sql", "0013_c.sql"])
+    }
+
+    // kills: equal numeric prefixes of different widths are ordered by suffix or numeric value instead of the whole name
+    @Test(arguments: [
+        (["1_b.sql", "001_a.sql"], ["001_a.sql", "1_b.sql"]),
+        (["001_a.sql", "1_b.sql"], ["001_a.sql", "1_b.sql"]),
+        (["1_a.sql", "001_b.sql"], ["001_b.sql", "1_a.sql"]),
+        (["001_b.sql", "1_a.sql"], ["001_b.sql", "1_a.sql"]),
+        (["1_a.sql", "01_b.sql", "001_c.sql"], ["001_c.sql", "01_b.sql", "1_a.sql"]),
+    ] as [([String], [String])])
+    func paddedAndUnpaddedEqualPrefixesAreOrderedByWholeName(input: [String], expected: [String]) throws {
+        #expect(try orderedNamesAllowingDuplicates(input) == expected)
+    }
+
+    // kills: the numeric prefix is parsed into a fixed-width integer when duplicates are allowed
+    @Test func hugeEqualPrefixesAreAcceptedWhenAllowed() throws {
+        let padded = "000000000000000000000000001_a.sql"
+        #expect(try orderedNamesAllowingDuplicates(["1_b.sql", padded]) == [padded, "1_b.sql"])
+    }
+
+    // kills: collisions disturb the ordering of the other prefixes
+    @Test func collisionsAmongDistinctPrefixesKeepOverallOrder() throws {
+        let input = ["0003_c.sql", "0002_b.sql", "0001_b.sql", "0002_a.sql", "0001_a.sql", "0004_d.sql"]
+        #expect(try orderedNamesAllowingDuplicates(input) == [
+            "0001_a.sql", "0001_b.sql", "0002_a.sql", "0002_b.sql", "0003_c.sql", "0004_d.sql",
+        ])
+    }
+
+    // kills: ties are broken by the stem without the extension, case-insensitively, or by UTF-16 order instead of Unicode scalar order of the whole name
+    @Test func tieBreakIsUnicodeScalarOrderOfWholeName() throws {
+        let names = [
+            "0001_\u{1F600}.sql", // outside the BMP: sorts before U+FF5E in UTF-16, after it by scalar
+            "0001_\u{FF5E}.sql",
+            "0001_\u{E9}.sql",
+            "0001_a_b.sql",
+            "0001_a.sql",
+            "0001_a-b.sql",
+            "0001_Z.sql",
+            "0001_B.sql",
+        ]
+        let expected = [
+            "0001_B.sql",
+            "0001_Z.sql",
+            "0001_a-b.sql", // '-' (U+002D) sorts before '.' (U+002E)
+            "0001_a.sql",
+            "0001_a_b.sql", // '_' (U+005F) sorts after '.'
+            "0001_\u{E9}.sql",
+            "0001_\u{FF5E}.sql",
+            "0001_\u{1F600}.sql",
+        ]
+        #expect(try orderedNamesAllowingDuplicates(names) == expected)
+        #expect(try orderedNamesAllowingDuplicates(Array(names.reversed())) == expected)
+    }
+
+    // kills: file contents are dropped or swapped between files that share a prefix
+    @Test func contentsStayAttachedToNamesWhenPrefixesCollide() throws {
+        let files = [file("0001_b.sql", "B"), file("0001_a.sql", "A"), file("0001_c.sql", "C")]
+        let set = try MigrationOrdering.order(files, database: "main", origin: nil, allowDuplicatePrefixes: true)
+        #expect(set.files == [file("0001_a.sql", "A"), file("0001_b.sql", "B"), file("0001_c.sql", "C")])
+    }
+
+    // kills: database name or origin is lost on the allow-duplicates path
+    @Test func carriesDatabaseAndOriginWhenAllowed() throws {
+        let origin = ProjectPath(components: ["db", "main", "migrations"])
+        let set = try MigrationOrdering.order(
+            [file("0001_b.sql", ""), file("0001_a.sql", "")],
+            database: "analytics",
+            origin: origin,
+            allowDuplicatePrefixes: true
+        )
+        #expect(set.database == "analytics")
+        #expect(set.origin == origin)
+    }
+
+    // kills: allowing shared prefixes also allows byte-identical file names
+    @Test(arguments: [
+        ["0001_a.sql", "0001_a.sql"],
+        ["0001_a.sql", "0001_b.sql", "0001_a.sql"],
+        ["0001_a.sql", "0002_b.sql", "0002_b.sql"],
+    ])
+    func identicalNamesStillFailWhenAllowed(names: [String]) {
+        #expect(errorCodeAllowingDuplicates(names) == .migrationDuplicatePrefix)
+    }
+
+    // kills: allowing duplicates switches off the byte-order versus numeric-order ambiguity check
+    @Test(arguments: [
+        ["9_a.sql", "10_b.sql"],
+        ["10_b.sql", "9_a.sql"],
+        ["9_a.sql", "9_b.sql", "10_c.sql"],
+        ["9_a.sql", "10_b.sql", "10_c.sql"],
+        ["1_a.sql", "01_b.sql", "02_c.sql"], // sorted by name the numeric prefixes read 1, 2, 1: no tie-break makes that numeric order
+    ])
+    func orderAmbiguityStillFailsWhenAllowed(names: [String]) {
+        #expect(errorCodeAllowingDuplicates(names) == .migrationOrderAmbiguous)
+    }
+
+    // kills: allowing duplicates switches off the prefixed-versus-unprefixed ambiguity check
+    @Test(arguments: [
+        ["init.sql", "0001_a.sql", "0001_b.sql"],
+        ["0001_a.sql", "0001_b.sql", "zz.sql"],
+    ])
+    func mixedPrefixedAndUnprefixedStillFailsWhenAllowed(names: [String]) {
+        #expect(errorCodeAllowingDuplicates(names) == .migrationOrderAmbiguous)
+    }
+
+    // kills: files without a numeric prefix are rejected or reordered when duplicates are allowed
+    @Test func unprefixedFilesAreStillOrderedByNameWhenAllowed() throws {
+        #expect(try orderedNamesAllowingDuplicates(["b.sql", "a.sql", "c.sql"]) == ["a.sql", "b.sql", "c.sql"])
+    }
+
+    // kills: allowing duplicates skips the empty-directory check or stops ignoring non-.sql files
+    @Test func collectionRulesStillApplyWhenAllowed() throws {
+        #expect(errorCodeAllowingDuplicates([]) == .migrationDirectoryEmpty)
+        #expect(errorCodeAllowingDuplicates(["README.md", "0001_a.SQL", ".DS_Store"]) == .migrationDirectoryEmpty)
+        let names = ["README.md", "0001_b.sql", "0001_a.sql.bak", "0001_a.sql", ".DS_Store"]
+        #expect(try orderedNamesAllowingDuplicates(names) == ["0001_a.sql", "0001_b.sql"])
+    }
+
+    // kills: the default of the new parameter is true, or an explicit false is treated as true
+    @Test(arguments: [
+        ["0013_a.sql", "0013_b.sql"],
+        ["0013_b.sql", "0013_a.sql", "0013_c.sql"],
+        ["001_a.sql", "1_b.sql"],
+        ["1_b.sql", "001_a.sql"],
+        ["000000000000000000000000001_a.sql", "1_b.sql"],
+    ])
+    func sharedPrefixIsRejectedByDefaultAndWhenExplicitlyFalse(names: [String]) {
+        #expect(errorCode(names) == .migrationDuplicatePrefix)
+        let explicit = capture { () throws(DriftlessError) in
+            try MigrationOrdering.order(
+                names.map { file($0, "") },
+                database: "main",
+                origin: nil,
+                allowDuplicatePrefixes: false
+            )
+        }
+        if case let .failure(error) = explicit {
+            #expect(error.code == .migrationDuplicatePrefix)
+        } else {
+            Issue.record("expected migration-duplicate-prefix for explicit false")
+        }
+    }
+
+    // kills: ordering with the flag set gives different results for the same input
+    @Test func orderingWhenAllowedIsDeterministic() throws {
+        let files = [file("0002_b.sql", "b"), file("0001_b.sql", "b1"), file("0001_a.sql", "a1"), file("0002_a.sql", "a")]
+        let first = try MigrationOrdering.order(files, database: "main", origin: nil, allowDuplicatePrefixes: true)
+        let second = try MigrationOrdering.order(files, database: "main", origin: nil, allowDuplicatePrefixes: true)
+        #expect(first == second)
+    }
 }
 
 @Suite("MigrationPreprocessor")

@@ -507,3 +507,129 @@ struct BuildModelTests {
         #expect(try pipeline.buildModel(config: config).modelJSONText() == ExpectedExample.modelJSON)
     }
 }
+
+// MARK: - allowDuplicatePrefixes
+
+private func duplicatePrefixConfig(_ databases: [(name: String, flag: String?)]) -> String {
+    var text = "version: 1\ndatabases:\n"
+    for database in databases {
+        text += "  - name: \(database.name)\n    migrations: db/\(database.name)/migrations\n"
+        if let flag = database.flag {
+            text += "    allowDuplicatePrefixes: \(flag)\n"
+        }
+    }
+    return text + "outputs:\n  model: generated/schema.json\n"
+}
+
+/// Three files that share the numeric prefix `0001`; they only apply cleanly in name order.
+private func duplicatePrefixFS(config: String, database: String = "main") -> FakeFileSystem {
+    let fs = FakeFileSystem()
+    fs.set("driftless.yml", config)
+    fs.set("db/\(database)/migrations/0001_a_create.sql", "CREATE TABLE t (id INTEGER PRIMARY KEY);\n")
+    fs.set("db/\(database)/migrations/0001_b_alter.sql", "ALTER TABLE t ADD COLUMN extra TEXT;\n")
+    fs.set("db/\(database)/migrations/0001_c_index.sql", "CREATE INDEX t_extra_idx ON t (extra);\n")
+    return fs
+}
+
+@Suite("Pipeline allowDuplicatePrefixes")
+struct AllowDuplicatePrefixesPipelineTests {
+    // kills: shared prefixes accepted without the flag (default) or with an explicit false
+    @Test(arguments: [nil, "false"] as [String?])
+    func sharedPrefixIsRejectedWithoutTheFlag(flag: String?) throws {
+        let fs = duplicatePrefixFS(config: duplicatePrefixConfig([("main", flag)]))
+        let (pipeline, config) = try Example.load(fs)
+        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(codes(diagnostics) == [.migrationDuplicatePrefix])
+        #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidInput)
+    }
+
+    // kills: the pipeline does not pass the database flag to MigrationOrdering, or applies the files in the wrong order
+    @Test func sharedPrefixIsAppliedInNameOrderWithTheFlag() throws {
+        let fs = duplicatePrefixFS(config: duplicatePrefixConfig([("main", "true")]))
+        let (pipeline, config) = try Example.load(fs)
+        let model = try pipeline.buildModel(config: config)
+        let json = model.modelJSONText()
+        #expect(json.contains("\"t\""))
+        #expect(json.contains("\"extra\""))
+        #expect(json.contains("t_extra_idx"))
+    }
+
+    // kills: the flag is honoured by buildModel but not by the generation plan
+    @Test func planSucceedsWithTheFlag() throws {
+        let fs = duplicatePrefixFS(config: duplicatePrefixConfig([("main", "true")]))
+        let (pipeline, config) = try Example.load(fs)
+        let plan = try pipeline.plan(config: config)
+        let generated = try #require(plan.files.first { $0.path == path("generated/schema.json") })
+        #expect(generated.contents.contains("\"extra\""))
+    }
+
+    // kills: ties are broken by the text after the prefix (a before z) or the prefix width instead of the whole name, so the ALTER runs before the CREATE (migration-failed)
+    @Test func wrongNameOrderWouldFailSoTheRightOrderIsUsed() throws {
+        let fs = FakeFileSystem()
+        fs.set("driftless.yml", duplicatePrefixConfig([("main", "true")]))
+        fs.set("db/main/migrations/001_z_first.sql", "CREATE TABLE t (id INTEGER PRIMARY KEY);\n")
+        fs.set("db/main/migrations/1_a_second.sql", "ALTER TABLE t ADD COLUMN extra TEXT;\n")
+        let (pipeline, config) = try Example.load(fs)
+        // "001_z_first.sql" < "1_a_second.sql" by scalar order of the whole name, even though "a" < "z".
+        let model = try pipeline.buildModel(config: config)
+        #expect(model.modelJSONText().contains("\"extra\""))
+    }
+
+    // kills: the flag is global (or taken from the first / last database) instead of per database
+    @Test(arguments: [("main", "other"), ("other", "main")])
+    func flagAppliesOnlyToItsOwnDatabase(flagged: String, unflagged: String) throws {
+        let config = duplicatePrefixConfig([
+            ("main", flagged == "main" ? "true" : nil),
+            ("other", flagged == "other" ? "true" : nil),
+        ])
+        let fs = duplicatePrefixFS(config: config, database: flagged)
+        // The unflagged database has its own colliding files.
+        fs.set("db/\(unflagged)/migrations/0001_a.sql", "CREATE TABLE u (id INTEGER PRIMARY KEY);\n")
+        fs.set("db/\(unflagged)/migrations/0001_b.sql", "CREATE TABLE v (id INTEGER PRIMARY KEY);\n")
+        let (pipeline, loaded) = try Example.load(fs)
+        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: loaded) })
+        #expect(codes(diagnostics) == [.migrationDuplicatePrefix])
+        #expect(diagnostics.errors.count == 1)
+    }
+
+    // kills: the pipeline path with the flag skips the byte-order versus numeric-order ambiguity check (9_ versus 10_)
+    @Test func orderAmbiguityStillFailsWithTheFlag() throws {
+        let fs = FakeFileSystem()
+        fs.set("driftless.yml", duplicatePrefixConfig([("main", "true")]))
+        fs.set("db/main/migrations/9_a.sql", "CREATE TABLE a (id INTEGER PRIMARY KEY);\n")
+        fs.set("db/main/migrations/10_b.sql", "CREATE TABLE b (id INTEGER PRIMARY KEY);\n")
+        let (pipeline, config) = try Example.load(fs)
+        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(codes(diagnostics).contains(.migrationOrderAmbiguous))
+    }
+
+    // kills: with the flag on, a SQL error in one of the colliding files is lost or not pinned to that file
+    @Test func migrationFailureNamesTheCollidingFile() throws {
+        let fs = duplicatePrefixFS(config: duplicatePrefixConfig([("main", "true")]))
+        fs.set("db/main/migrations/0001_b_alter.sql", "ALTER TABLE missing ADD COLUMN extra TEXT;\n")
+        let (pipeline, config) = try Example.load(fs)
+        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        let error = try #require(diagnostics.errors.first { $0.code == .migrationFailed })
+        #expect(error.location?.file == "db/main/migrations/0001_b_alter.sql")
+    }
+
+    // kills: the flag on a drizzle database slips through loadConfig
+    @Test func loadConfigRejectsTheFlagOnDrizzleDatabase() throws {
+        let fs = FakeFileSystem()
+        fs.set("driftless.yml", """
+        version: 1
+        databases:
+          - name: d
+            drizzle:
+              export: d.sql
+            allowDuplicatePrefixes: true
+        outputs:
+          model: m.json
+
+        """)
+        let pipeline = Pipeline(fileSystem: fs)
+        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
+        #expect(codes(diagnostics) == [.configInvalidValue])
+        #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidConfig)
+    }
+}
