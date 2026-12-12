@@ -1,4 +1,6 @@
 import ArgumentParser
+import SchemaCore
+import SchemaPipeline
 
 /// Entry point. All logic lives in `SchemaPipeline`; this target only parses arguments,
 /// prints diagnostics to stderr, and maps results to `DriftlessExitCode`.
@@ -27,7 +29,8 @@ extension DriftlessCommand {
         var refreshDrizzle = false
 
         func run() throws {
-            fatalError("unimplemented")
+            let session = try Session(configOption: options.config, allowProcesses: refreshDrizzle)
+            try session.generate(scope: .all, refreshDrizzle: refreshDrizzle)
         }
     }
 
@@ -37,7 +40,7 @@ extension DriftlessCommand {
         @OptionGroup var options: GlobalOptions
 
         func run() throws {
-            fatalError("unimplemented")
+            try Session(configOption: options.config).check()
         }
     }
 
@@ -47,7 +50,7 @@ extension DriftlessCommand {
         @OptionGroup var options: GlobalOptions
 
         func run() throws {
-            fatalError("unimplemented")
+            try Session(configOption: options.config).generate(scope: .diagrams, refreshDrizzle: false)
         }
     }
 
@@ -57,7 +60,7 @@ extension DriftlessCommand {
         @OptionGroup var options: GlobalOptions
 
         func run() throws {
-            fatalError("unimplemented")
+            try Session(configOption: options.config).validate()
         }
     }
 }
