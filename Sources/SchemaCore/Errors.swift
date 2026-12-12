@@ -81,6 +81,8 @@ public enum ErrorCode: String, Sendable, Hashable, Codable, CaseIterable {
     case firestoreUnknownReference = "firestore-unknown-reference"
     /// A `mirrors:` target table does not exist.
     case firestoreUnknownSQLTable = "firestore-unknown-sql-table"
+    /// A collection's `rules:` block is malformed or names something that does not exist.
+    case firestoreInvalidRules = "firestore-invalid-rules"
 
     // MARK: Firestore security rules consistency
 
@@ -94,6 +96,17 @@ public enum ErrorCode: String, Sendable, Hashable, Codable, CaseIterable {
     case rulesClientCollectionUncovered = "rules-client-collection-uncovered"
     /// A wildcard is used where it is not supported.
     case rulesUnsupportedWildcard = "rules-unsupported-wildcard"
+
+    // MARK: Managed rules regions
+
+    /// A `// driftless:` marker line is malformed, unbalanced, nested, or repeated.
+    case rulesManagedMarkerInvalid = "rules-managed-marker-invalid"
+    /// A managed region names a collection without a `rules:` block or `access: locked`.
+    case rulesManagedRegionOrphaned = "rules-managed-region-orphaned"
+    /// A managed region's enclosing `match` does not lead to its collection.
+    case rulesManagedRegionMisplaced = "rules-managed-region-misplaced"
+    /// A `predicate:` name is not declared as a `function` outside the managed regions.
+    case rulesUnknownPredicate = "rules-unknown-predicate"
 
     // MARK: Code generation
 
