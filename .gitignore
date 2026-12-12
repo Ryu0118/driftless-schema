@@ -3,3 +3,6 @@
 *.xcodeproj
 .DS_Store
 /.env*
+.index-build/
+Package.resolved.bak
+*.log

@@ -1,0 +1,10 @@
+rules:
+- name: readme-spec
+  sources:
+  - SPEC.md
+  doc: README.md
+  message: The specification changed - verify the README still describes it accurately.
+excludes:
+- '**/.build/**'
+- .git/**
+- '**/.swiftpm/**'

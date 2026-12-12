@@ -1,0 +1,36 @@
+min_version = "2026.7.5"
+
+[tools]
+"spm:nicklockwood/SwiftFormat" = { version = "0.62.1", artifactbundle = true }
+"spm:realm/SwiftLint" = { version = "0.65.0", artifactbundle = true }
+"spm:Ryu0118/gitnagg" = { version = "0.3.0", artifactbundle = true }
+"spm:Ryu0118/my-swift-linter" = { version = "0.12.3", artifactbundle = true }
+"spm:Ryu0118/docsync" = { version = "0.3.1", artifactbundle = true }
+
+[tasks.build]
+description = "Build all package targets"
+run = "swift build"
+
+[tasks.test]
+description = "Run the package tests"
+run = "swift test"
+
+[tasks.format]
+description = "Format Swift sources"
+run = "swiftformat ."
+
+[tasks.lint]
+description = "Run format check, SwiftLint, and AST lint"
+run = [
+  "swiftformat --lint .",
+  "swiftlint lint --config .swiftlint.yml --strict",
+  "my-swift-linter lint",
+]
+
+[tasks.docs]
+description = "Verify documentation is in sync with sources"
+run = "docsync check --config docsync.yml"
+
+[tasks.check]
+description = "Lint, build, and test"
+depends = ["lint", "build", "test"]
