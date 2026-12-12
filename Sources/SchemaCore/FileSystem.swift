@@ -45,11 +45,14 @@ public struct GenerationPlan: Sendable, Hashable {
     /// Directories wholly owned by driftless (the diagram directory). Files inside them
     /// that are not in `files` are stale and get removed by `generate` / reported by `check`.
     public var ownedDirectories: [ProjectPath]
+    /// Non-fatal diagnostics found while planning, sorted.
+    public var warnings: [DriftlessWarning]
 
     /// Creates a plan. Callers pass `files` sorted by path.
-    public init(files: [GeneratedFile], ownedDirectories: [ProjectPath]) {
+    public init(files: [GeneratedFile], ownedDirectories: [ProjectPath], warnings: [DriftlessWarning] = []) {
         self.files = files
         self.ownedDirectories = ownedDirectories
+        self.warnings = warnings.sorted()
     }
 }
 

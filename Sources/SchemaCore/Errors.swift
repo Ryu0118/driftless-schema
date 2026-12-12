@@ -107,6 +107,10 @@ public enum ErrorCode: String, Sendable, Hashable, Codable, CaseIterable {
     case rulesManagedRegionMisplaced = "rules-managed-region-misplaced"
     /// A `predicate:` name is not declared as a `function` outside the managed regions.
     case rulesUnknownPredicate = "rules-unknown-predicate"
+    /// A managed region holds content that `generate` would not reproduce, and `--adopt` does not name it.
+    case rulesManagedRegionHandWritten = "rules-managed-region-hand-written"
+    /// `--adopt` names a collection path that has no managed region.
+    case rulesManagedAdoptUnmatched = "rules-managed-adopt-unmatched"
 
     // MARK: Code generation
 

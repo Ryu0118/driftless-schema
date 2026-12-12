@@ -151,7 +151,7 @@ More in [diagrams](docs/diagrams.md): how to read a page and how pages are split
 | Command | Does |
 |---|---|
 | `driftless validate` | Load and check every input; write nothing |
-| `driftless generate` | Validate, then write the changed outputs (`--refresh-drizzle` re-exports Drizzle first) |
+| `driftless generate` | Validate, then write the changed outputs (`--refresh-drizzle` re-exports Drizzle first; `--adopt <path>` replaces hand-written content in a managed rules region) |
 | `driftless render` | Like `generate`, diagrams only |
 | `driftless check` | Compare every output with the files on disk; write nothing |
 

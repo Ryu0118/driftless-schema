@@ -21,14 +21,16 @@ struct Session {
     }
 
     /// `generate` / `render`: optionally refresh Drizzle exports, then write the plan.
-    func generate(scope: GenerationScope, refreshDrizzle: Bool) throws {
+    func generate(scope: GenerationScope, refreshDrizzle: Bool, adopting: Set<CollectionPath> = []) throws {
         let config = try Self.attempt { () throws(Diagnostics) in try pipeline.loadConfig(at: configPath) }
         if refreshDrizzle {
             try Self.attempt { () throws(Diagnostics) in try pipeline.refreshDrizzleExports(config: config) }
         }
-        let fixed = try Self.attempt { () throws(Diagnostics) in
-            try pipeline.write(pipeline.plan(config: config, scope: scope))
+        let plan = try Self.attempt { () throws(Diagnostics) in
+            try pipeline.plan(config: config, scope: scope, adopting: adopting)
         }
+        Self.warn(plan.warnings)
+        let fixed = try Self.attempt { () throws(Diagnostics) in try pipeline.write(plan) }
         for drift in fixed {
             switch drift {
             case let .missing(path), let .modified(path, _):
@@ -42,7 +44,9 @@ struct Session {
     /// `check`: report drift and exit 1 when there is any.
     func check() throws {
         let config = try Self.attempt { () throws(Diagnostics) in try pipeline.loadConfig(at: configPath) }
-        let drift = try Self.attempt { () throws(Diagnostics) in try pipeline.check(config: config) }
+        let plan = try Self.attempt { () throws(Diagnostics) in try pipeline.plan(config: config) }
+        Self.warn(plan.warnings)
+        let drift = DriftDetector.detect(plan: plan, in: pipeline.fileSystem)
         guard !drift.isEmpty else {
             return
         }
@@ -63,7 +67,15 @@ struct Session {
     /// `validate`: everything `generate` checks (including codegen and diagram groups), no writes.
     func validate() throws {
         let config = try Self.attempt { () throws(Diagnostics) in try pipeline.loadConfig(at: configPath) }
-        _ = try Self.attempt { () throws(Diagnostics) in try pipeline.plan(config: config) }
+        let plan = try Self.attempt { () throws(Diagnostics) in try pipeline.plan(config: config) }
+        Self.warn(plan.warnings)
+    }
+
+    /// Prints warnings to stderr, one per line, in the plan's (sorted) order.
+    private static func warn(_ warnings: [DriftlessWarning]) {
+        for warning in warnings {
+            StandardError.write(warning.description + "\n")
+        }
     }
 
     @discardableResult

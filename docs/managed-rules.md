@@ -26,7 +26,8 @@ keeps one managed region per such collection in sync. Complex conditions stay ha
 - **Verification.** The rules file is treated as an output: `generate` computes the updated text
   (regions rewritten, missing regions appended) and writes it when it differs; `check` compares it
   with the file on disk and reports `modified firestore.rules (first difference at line N)`, exit 1.
-  Structural problems (bad markers, orphaned or misplaced regions, unknown predicates) are input
+  Structural problems (bad markers, orphaned or misplaced regions, unknown predicates, hand-written
+  content in a region, `--adopt` paths without a region) are input
   errors, exit 2, and `generate` writes nothing.
 - **Coverage.** The existing consistency check runs on the updated text, so a managed region counts as
   the `match` of its collection, and a server collection is still never exposed.
@@ -34,7 +35,10 @@ keeps one managed region per such collection in sync. Complex conditions stay ha
   `generate` twice changes nothing the second time.
 - **Migration.** Per collection, optional: add a `rules:` block, delete the hand-written `match`, run
   `generate` (the region is appended), review the diff. Or wrap the existing `match` in markers and
-  run `generate` to replace it in place.
+  run `generate --adopt <path>` to replace it in place (see Adopting hand-written content).
+- **No silent loss.** A region whose content `generate` would not reproduce (a nested `match`, a
+  `function`, a comment, other wildcard names) is never rewritten without `--adopt`; it is an input
+  error instead.
 - **Out of scope.** Generating the whole file; `get` / `list` split; combining conditions (use a
   predicate); constraints on nested map fields or values; collection-group and catch-all regions;
   checking a predicate's parameters or scope; removing regions (an orphaned region is an error to fix
@@ -154,6 +158,66 @@ collection-group match counts; a catch-all does not), `generate` appends a regio
   than that line;
 - preceded by one empty line unless the previous line is empty or ends with `{`.
 
+## Adopting hand-written content
+
+`generate` rewrites a region only when its current content has the **generated shape**, so that a
+region that was generated earlier and went stale (only the schema changed) is updated, while
+hand-written rules that were wrapped in markers are never silently replaced.
+
+The content of a region is the lines strictly between its two marker lines. Leading and trailing
+spaces and tabs of each line are ignored, and empty lines are ignored. The content has the generated
+shape when it is empty, or when all of the following hold:
+
+1. The first line is exactly the `match` line `generate` would write now (for example
+   `match /notes/{noteId} {`): same path relative to the enclosing `match`, same wildcard names.
+2. The last line is exactly `}`, and it is not the first line.
+3. Every line in between is either the start of an `allow` statement or a continuation of the
+   current one. A statement starts with `allow <operations>: if <condition>`, where `<operations>`
+   is one or more of `read`, `create`, `update`, `delete`, `write` separated by `, `. A statement
+   ends at the first line ending with `;`. A continuation line starts with `&&`. Every statement is
+   ended before the closing `}`.
+4. No line holds a comment: `//` or `/*` outside a quoted string (`'` or `"`; a backslash escapes
+   the next character).
+
+Anything else is **hand-written content**: for example a nested `match`, a `function`, a comment, a
+`get` or `list` operation, an `allow` without `if`, or a `match` line whose wildcard names differ from
+the schema's `docId.name`s. A region that already equals what `generate` would write is left
+unchanged and never reported. Region content is not parsed as part of the hand-written file, so
+unbalanced braces inside a region are hand-written content, not `rules-syntax-error`.
+
+For a region with hand-written content, every command that loads the inputs (`validate`,
+`generate`, `render`, `check`) fails with `rules-managed-region-hand-written` (exit 2) and writes
+nothing. The error is located at the first line that breaks the shape, and its message names the
+region and that construct, which is what a rewrite would lose. `check` reports this error, not drift.
+
+Consequences:
+
+- A condition edited by hand inside a region that still has the generated shape is treated as stale:
+  `generate` overwrites it and `check` reports drift (exit 1).
+- Renaming a `docId.name` in the schema changes the region's `match` line, so its existing region no
+  longer has the generated shape; regenerate it with `--adopt`.
+
+**`generate --adopt <path>`** (repeatable; `<path>` is a collection path such as `users/notes`)
+rewrites the named regions even when their content is hand-written. Content that is dropped this way
+is gone: review the diff. Other regions keep the rule above. Naming a path that has no region in the
+rules file (or using `--adopt` without `manageRules`) is `rules-managed-adopt-unmatched` (exit 2), so
+a typo is not silently ignored (one error per path, located in the rules file without a line). Only `generate` accepts `--adopt`; a malformed path is a usage error
+(exit 64).
+
+**Unused `rules:` blocks.** When a collection has a `rules:` block, no region, and a hand-written
+`match` (or a collection-group `match`) already resolves to it, no region is generated for it. Every
+command that loads the inputs then prints a warning to stderr and continues; the exit code is
+unaffected:
+
+```text
+<rules file>:<line>: warning[rules-managed-rules-unused]: <message naming the collection>
+```
+
+The line is that of the first such `match` in source order, in the rules file as read (before any
+region is appended). Warnings are sorted like errors and are
+printed only when the run reports no error. `access: locked` collections are not warned about, and
+nothing is warned without `manageRules`.
+
 ## Error codes
 
 | Code | Exit | Meaning |
@@ -163,8 +227,15 @@ collection-group match counts; a catch-all does not), `generate` appends a regio
 | `rules-managed-region-orphaned` | 2 | A region names a collection that does not exist, or has neither a `rules:` block nor `access: locked`. |
 | `rules-managed-region-misplaced` | 2 | A region's enclosing `match` does not lead to its collection (see Placement). |
 | `rules-unknown-predicate` | 2 | A `predicate` name is not declared as a `function` outside the managed regions. |
+| `rules-managed-region-hand-written` | 2 | A region's content does not have the generated shape and the region is not named by `--adopt` (see Adopting hand-written content). |
+| `rules-managed-adopt-unmatched` | 2 | `--adopt` names a collection path that has no region in the rules file, or is used without `manageRules`. |
 
-Hand-edits inside a region, a missing region, or a stale region are drift (exit 1 from `check`).
+| Warning | Meaning |
+|---|---|
+| `rules-managed-rules-unused` | A collection's `rules:` block generates nothing, because a hand-written `match` already covers the collection and it has no region. |
+
+Hand-edits inside a region that keep the generated shape, a missing region, or a stale region are
+drift (exit 1 from `check`).
 
 Details:
 

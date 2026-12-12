@@ -15,7 +15,9 @@ private let oddHead = [
 ]
 private let oddRegion = [
     "    // driftless:begin items",
-    "    // stale content",
+    "    match /items/{itemId} {",
+    "      allow read: if false;",
+    "    }",
     "    // driftless:end items",
 ]
 private let oddTail = [
@@ -98,13 +100,14 @@ struct ManagedRulesPreservationTests {
     }
 
     // kills: only the first region rewritten, or regions of collections that no longer need changes touched
+    // (the stale region has the generated shape; one with another wildcard name is hand-written and needs --adopt)
     @Test func upToDateRegionNextToStaleOneOnlyChangesTheStaleOne() throws {
         let schema = TestSupport.tree(
             TestSupport.rcol("alpha", id: "aId", access: .locked),
             TestSupport.rcol("beta", id: "bId", access: .locked)
         )
         let alpha = "    // driftless:begin alpha\n    match /alpha/{aId} {\n      allow read, write: if false;\n    }\n    // driftless:end alpha"
-        let staleBeta = "    // driftless:begin beta\n    match /beta/{old} {\n      allow read: if true;\n    }\n    // driftless:end beta"
+        let staleBeta = "    // driftless:begin beta\n    match /beta/{bId} {\n      allow read: if true;\n    }\n    // driftless:end beta"
         let freshBeta = "    // driftless:begin beta\n    match /beta/{bId} {\n      allow read, write: if false;\n    }\n    // driftless:end beta"
         let result = try TestSupport.updated(TestSupport.root(alpha + "\n\n" + staleBeta), schema)
         #expect(result == TestSupport.root(alpha + "\n\n" + freshBeta))

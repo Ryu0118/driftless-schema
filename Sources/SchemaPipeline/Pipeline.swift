@@ -40,10 +40,16 @@ public struct Pipeline: Sendable {
         try ModelBuilder(fileSystem: fileSystem, config: config).build()
     }
 
-    /// Builds the model and renders every requested output into memory.
-    public func plan(config: ProjectConfig, scope: GenerationScope = .all) throws(Diagnostics) -> GenerationPlan {
-        let built = try ModelBuilder(fileSystem: fileSystem, config: config).buildWithManagedRules()
-        return try OutputPlanner(model: built.model, outputs: config.outputs, scope: scope, managedRules: built.managedRules).plan()
+    /// Builds the model and renders every requested output into memory. `adopting` lists the
+    /// collection paths whose managed rules regions are rewritten even when they hold
+    /// hand-written content (`generate --adopt`); the plan carries the run's warnings.
+    public func plan(
+        config: ProjectConfig, scope: GenerationScope = .all, adopting: Set<CollectionPath> = []
+    ) throws(Diagnostics) -> GenerationPlan {
+        let built = try ModelBuilder(fileSystem: fileSystem, config: config, adopting: adopting).buildWithManagedRules()
+        return try OutputPlanner(
+            model: built.model, outputs: config.outputs, scope: scope, managedRules: built.managedRules, warnings: built.warnings
+        ).plan()
     }
 
     /// Writes changed files only (unchanged bytes are not rewritten, preserving mtimes) and
