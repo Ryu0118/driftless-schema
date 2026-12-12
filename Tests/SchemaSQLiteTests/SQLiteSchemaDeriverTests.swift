@@ -1,6 +1,6 @@
-import Testing
 import SchemaCore
 import SchemaSQLite
+import Testing
 
 @Suite("SQLiteSchemaDeriver")
 struct SQLiteSchemaDeriverTests {
@@ -19,30 +19,30 @@ struct SQLiteSchemaDeriverTests {
     // MARK: Worked example (SPEC section 5)
 
     private let initMigration = """
-        CREATE TABLE users (
-          id TEXT PRIMARY KEY NOT NULL,
-          display_name TEXT NOT NULL,
-          created_at INTEGER NOT NULL DEFAULT (unixepoch())
-        );
-        --> statement-breakpoint
-        CREATE TABLE posts (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-          title TEXT NOT NULL
-        );
-        --> statement-breakpoint
-        CREATE INDEX posts_author_id_idx ON posts (author_id);
-        """
+    CREATE TABLE users (
+      id TEXT PRIMARY KEY NOT NULL,
+      display_name TEXT NOT NULL,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    --> statement-breakpoint
+    CREATE TABLE posts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL
+    );
+    --> statement-breakpoint
+    CREATE INDEX posts_author_id_idx ON posts (author_id);
+    """
 
     private let commentsMigration = """
-        CREATE TABLE comments (
-          id INTEGER PRIMARY KEY,
-          post_id INTEGER NOT NULL,
-          user_id TEXT NOT NULL,
-          body TEXT NOT NULL,
-          FOREIGN KEY (post_id) REFERENCES posts
-        );
-        """
+    CREATE TABLE comments (
+      id INTEGER PRIMARY KEY,
+      post_id INTEGER NOT NULL,
+      user_id TEXT NOT NULL,
+      body TEXT NOT NULL,
+      FOREIGN KEY (post_id) REFERENCES posts
+    );
+    """
 
     private var workedExample: [MigrationFile] {
         [file("0001_init.sql", initMigration), file("0002_comments.sql", commentsMigration)]
@@ -163,10 +163,10 @@ struct SQLiteSchemaDeriverTests {
     // kills: a view over a dropped table passes silently (or error does not name the view)
     @Test func brokenViewFailsIntrospectionNamingTheView() {
         let error = deriveError("""
-            CREATE TABLE orders (id INTEGER PRIMARY KEY, total INTEGER);
-            CREATE VIEW order_totals AS SELECT id, total FROM orders;
-            DROP TABLE orders;
-            """)
+        CREATE TABLE orders (id INTEGER PRIMARY KEY, total INTEGER);
+        CREATE VIEW order_totals AS SELECT id, total FROM orders;
+        DROP TABLE orders;
+        """)
         #expect(error?.code == .sqliteIntrospectionFailed)
         #expect(error?.message.contains("order_totals") == true)
     }
@@ -176,29 +176,29 @@ struct SQLiteSchemaDeriverTests {
     // kills: foreign_keys enforcement is switched on, so data or rebuild statements fail
     @Test func dataStatementsViolatingForeignKeysDoNotFail() throws {
         let derived = try derive("""
-            CREATE TABLE parents (id INTEGER PRIMARY KEY);
-            CREATE TABLE kids (id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES parents(id));
-            INSERT INTO kids (id, parent_id) VALUES (1, 999);
-            UPDATE kids SET parent_id = 1000 WHERE id = 1;
-            INSERT INTO parents (id) VALUES (1), (1000) ON CONFLICT DO NOTHING;
-            DELETE FROM parents WHERE id = 1000;
-            """)
+        CREATE TABLE parents (id INTEGER PRIMARY KEY);
+        CREATE TABLE kids (id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES parents(id));
+        INSERT INTO kids (id, parent_id) VALUES (1, 999);
+        UPDATE kids SET parent_id = 1000 WHERE id = 1;
+        INSERT INTO parents (id) VALUES (1), (1000) ON CONFLICT DO NOTHING;
+        DELETE FROM parents WHERE id = 1000;
+        """)
         #expect(derived.foreignKeys == [sqlRelation("kids", ["parent_id"], "parents", ["id"])])
     }
 
     // kills: transactions and pragmas inside a file break the run
     @Test func transactionsAndPragmasInsideFile() throws {
         let derived = try derive("""
-            PRAGMA foreign_keys=OFF;
-            PRAGMA defer_foreign_keys=1;
-            BEGIN TRANSACTION;
-            CREATE TABLE a (x INTEGER);
-            COMMIT;
-            BEGIN;
-            CREATE TABLE b (y INTEGER);
-            COMMIT;
-            PRAGMA foreign_keys=ON;
-            """)
+        PRAGMA foreign_keys=OFF;
+        PRAGMA defer_foreign_keys=1;
+        BEGIN TRANSACTION;
+        CREATE TABLE a (x INTEGER);
+        COMMIT;
+        BEGIN;
+        CREATE TABLE b (y INTEGER);
+        COMMIT;
+        PRAGMA foreign_keys=ON;
+        """)
         #expect(derived.database.tables.map(\.name) == ["a", "b"])
     }
 
@@ -208,19 +208,19 @@ struct SQLiteSchemaDeriverTests {
     @Test func tableRebuildKeepsOnlyFinalState() throws {
         let derived = try derive([
             file("0001_init.sql", """
-                CREATE TABLE users (id TEXT PRIMARY KEY NOT NULL, name TEXT);
-                CREATE TABLE posts (id INTEGER PRIMARY KEY, author_id TEXT REFERENCES users(id));
-                """),
+            CREATE TABLE users (id TEXT PRIMARY KEY NOT NULL, name TEXT);
+            CREATE TABLE posts (id INTEGER PRIMARY KEY, author_id TEXT REFERENCES users(id));
+            """),
             file("0002_rebuild.sql", """
-                PRAGMA foreign_keys=OFF;
-                BEGIN;
-                CREATE TABLE users_new (id TEXT PRIMARY KEY NOT NULL, name TEXT, email TEXT);
-                INSERT INTO users_new (id, name) SELECT id, name FROM users;
-                DROP TABLE users;
-                ALTER TABLE users_new RENAME TO users;
-                COMMIT;
-                PRAGMA foreign_keys=ON;
-                """),
+            PRAGMA foreign_keys=OFF;
+            BEGIN;
+            CREATE TABLE users_new (id TEXT PRIMARY KEY NOT NULL, name TEXT, email TEXT);
+            INSERT INTO users_new (id, name) SELECT id, name FROM users;
+            DROP TABLE users;
+            ALTER TABLE users_new RENAME TO users;
+            COMMIT;
+            PRAGMA foreign_keys=ON;
+            """),
         ])
         #expect(derived.database.tables.map(\.name) == ["posts", "users"])
         #expect(try table(derived, "users").columns.map(\.name) == ["id", "name", "email"])
@@ -231,9 +231,9 @@ struct SQLiteSchemaDeriverTests {
     @Test func renamedParentTableIsFollowedByForeignKeys() throws {
         let derived = try derive([
             file("0001.sql", """
-                CREATE TABLE users (id TEXT PRIMARY KEY NOT NULL);
-                CREATE TABLE posts (id INTEGER PRIMARY KEY, author_id TEXT REFERENCES users(id));
-                """),
+            CREATE TABLE users (id TEXT PRIMARY KEY NOT NULL);
+            CREATE TABLE posts (id INTEGER PRIMARY KEY, author_id TEXT REFERENCES users(id));
+            """),
             file("0002.sql", "ALTER TABLE users RENAME TO members;"),
         ])
         #expect(derived.database.tables.map(\.name) == ["members", "posts"])
@@ -248,9 +248,9 @@ struct SQLiteSchemaDeriverTests {
             file("0003.sql", "ALTER TABLE t DROP COLUMN b; ALTER TABLE t RENAME COLUMN c TO d;"),
         ])
         let direct = try derive("""
-            CREATE TABLE t (a INTEGER NOT NULL, d INTEGER, e TEXT);
-            CREATE INDEX t_c_idx ON t (d);
-            """)
+        CREATE TABLE t (a INTEGER NOT NULL, d INTEGER, e TEXT);
+        CREATE INDEX t_c_idx ON t (d);
+        """)
         #expect(altered == direct)
         #expect(try table(altered, "t").columns.map(\.name) == ["a", "d", "e"])
         #expect(try table(altered, "t").indexes.first?.columns == ["d"])
@@ -271,26 +271,26 @@ struct SQLiteSchemaDeriverTests {
     // kills: sqlite_sequence, sqlite_stat1, TEMP objects, d1_migrations or _cf_ tables leak; similarly named user tables are dropped
     @Test func excludesInternalTablesButKeepsLookalikes() throws {
         let derived = try derive("""
-            CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT);
-            CREATE TABLE _cf_KV (key TEXT PRIMARY KEY, value BLOB) WITHOUT ROWID;
-            CREATE TABLE d1_migrations_archive (id INTEGER);
-            CREATE TABLE my_cf_data (id INTEGER);
-            CREATE TABLE counters (id INTEGER PRIMARY KEY AUTOINCREMENT, n INTEGER);
-            CREATE INDEX counters_n_idx ON counters (n);
-            INSERT INTO counters (n) VALUES (1), (2), (3);
-            ANALYZE;
-            CREATE TEMP TABLE scratch (z INTEGER);
-            """)
+        CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT);
+        CREATE TABLE _cf_KV (key TEXT PRIMARY KEY, value BLOB) WITHOUT ROWID;
+        CREATE TABLE d1_migrations_archive (id INTEGER);
+        CREATE TABLE my_cf_data (id INTEGER);
+        CREATE TABLE counters (id INTEGER PRIMARY KEY AUTOINCREMENT, n INTEGER);
+        CREATE INDEX counters_n_idx ON counters (n);
+        INSERT INTO counters (n) VALUES (1), (2), (3);
+        ANALYZE;
+        CREATE TEMP TABLE scratch (z INTEGER);
+        """)
         #expect(derived.database.tables.map(\.name) == ["counters", "d1_migrations_archive", "my_cf_data"])
     }
 
     // kills: introspection reads unqualified names, so a TEMP table shadows the main table of the same name
     @Test func tempTableDoesNotShadowMainTable() throws {
         let derived = try derive("""
-            CREATE TABLE shadowed (a INTEGER);
-            CREATE TEMP TABLE shadowed (b TEXT, c TEXT);
-            CREATE TEMP VIEW temp_only AS SELECT 1 AS one;
-            """)
+        CREATE TABLE shadowed (a INTEGER);
+        CREATE TEMP TABLE shadowed (b TEXT, c TEXT);
+        CREATE TEMP VIEW temp_only AS SELECT 1 AS one;
+        """)
         #expect(derived.database.tables.map(\.name) == ["shadowed"])
         #expect(try table(derived, "shadowed").columns.map(\.name) == ["a"])
         #expect(derived.database.views.isEmpty)
@@ -301,11 +301,11 @@ struct SQLiteSchemaDeriverTests {
     // kills: STRICT / WITHOUT ROWID flags are swapped, dropped, or set on ordinary tables
     @Test func strictAndWithoutRowidFlags() throws {
         let derived = try derive("""
-            CREATE TABLE plain (a INTEGER);
-            CREATE TABLE strict_only (a INTEGER) STRICT;
-            CREATE TABLE norowid_only (a INTEGER PRIMARY KEY) WITHOUT ROWID;
-            CREATE TABLE both_flags (a INTEGER PRIMARY KEY) STRICT, WITHOUT ROWID;
-            """)
+        CREATE TABLE plain (a INTEGER);
+        CREATE TABLE strict_only (a INTEGER) STRICT;
+        CREATE TABLE norowid_only (a INTEGER PRIMARY KEY) WITHOUT ROWID;
+        CREATE TABLE both_flags (a INTEGER PRIMARY KEY) STRICT, WITHOUT ROWID;
+        """)
         func flags(_ name: String) throws -> [Bool] {
             let t = try table(derived, name)
             return [t.strict, t.withoutRowid]
@@ -327,13 +327,13 @@ struct SQLiteSchemaDeriverTests {
     // kills: generated column kind is mapped wrongly, or an ordinary column is flagged
     @Test func generatedColumns() throws {
         let derived = try derive("""
-            CREATE TABLE g (
-              a INTEGER,
-              v INTEGER GENERATED ALWAYS AS (a * 2) VIRTUAL,
-              s INTEGER GENERATED ALWAYS AS (a + 1) STORED,
-              untyped AS (a - 1)
-            );
-            """)
+        CREATE TABLE g (
+          a INTEGER,
+          v INTEGER GENERATED ALWAYS AS (a * 2) VIRTUAL,
+          s INTEGER GENERATED ALWAYS AS (a + 1) STORED,
+          untyped AS (a - 1)
+        );
+        """)
         let columns = try table(derived, "g").columns
         #expect(columns.map(\.name) == ["a", "v", "s", "untyped"])
         #expect(columns.map(\.generation) == [.none, .virtual, .stored, .virtual])
@@ -343,14 +343,14 @@ struct SQLiteSchemaDeriverTests {
     // kills: declared type case and exotic spellings are normalized; default text is changed
     @Test func declaredTypeAndDefaultsAreVerbatim() throws {
         let derived = try derive("""
-            CREATE TABLE types (
-              a varchar(10) DEFAULT 'it''s',
-              b Numeric(5, 2) NOT NULL DEFAULT 0,
-              c,
-              d INT DEFAULT (1 + 2),
-              e TEXT DEFAULT NULL
-            );
-            """)
+        CREATE TABLE types (
+          a varchar(10) DEFAULT 'it''s',
+          b Numeric(5, 2) NOT NULL DEFAULT 0,
+          c,
+          d INT DEFAULT (1 + 2),
+          e TEXT DEFAULT NULL
+        );
+        """)
         let columns = try table(derived, "types").columns
         #expect(columns.map(\.declaredType) == ["varchar(10)", "Numeric(5, 2)", "", "INT", "TEXT"])
         #expect(columns.map(\.defaultValue) == ["'it''s'", "0", nil, "1 + 2", "NULL"])
@@ -373,14 +373,14 @@ struct SQLiteSchemaDeriverTests {
     // kills: expression keys, partial flag, uniqueness, DESC / COLLATE, or the trailing rowid column are mishandled
     @Test func indexMetadata() throws {
         let derived = try derive("""
-            CREATE TABLE t (a TEXT, b TEXT, c INTEGER, d TEXT UNIQUE);
-            CREATE INDEX plain_idx ON t (a);
-            CREATE UNIQUE INDEX uniq_idx ON t (b);
-            CREATE INDEX expr_idx ON t (lower(a));
-            CREATE INDEX mixed_idx ON t (c, lower(b), a);
-            CREATE INDEX partial_idx ON t (c) WHERE c > 0;
-            CREATE INDEX desc_idx ON t (a DESC, b COLLATE NOCASE);
-            """)
+        CREATE TABLE t (a TEXT, b TEXT, c INTEGER, d TEXT UNIQUE);
+        CREATE INDEX plain_idx ON t (a);
+        CREATE UNIQUE INDEX uniq_idx ON t (b);
+        CREATE INDEX expr_idx ON t (lower(a));
+        CREATE INDEX mixed_idx ON t (c, lower(b), a);
+        CREATE INDEX partial_idx ON t (c) WHERE c > 0;
+        CREATE INDEX desc_idx ON t (a DESC, b COLLATE NOCASE);
+        """)
         let indexes = try table(derived, "t").indexes
         let byName = Dictionary(uniqueKeysWithValues: indexes.map { ($0.name, $0) })
         #expect(byName["plain_idx"] == SQLIndex(name: "plain_idx", unique: false, origin: .createIndex, columns: ["a"]))
@@ -407,29 +407,29 @@ struct SQLiteSchemaDeriverTests {
     // kills: NULL parent columns resolve to the wrong columns (e.g. declaration order instead of pk order)
     @Test func implicitParentColumnsFollowPrimaryKeyOrder() throws {
         let derived = try derive("""
-            CREATE TABLE pair (a INTEGER, b INTEGER, PRIMARY KEY (b, a));
-            CREATE TABLE child (id INTEGER PRIMARY KEY, x INTEGER, y INTEGER, FOREIGN KEY (x, y) REFERENCES pair);
-            """)
+        CREATE TABLE pair (a INTEGER, b INTEGER, PRIMARY KEY (b, a));
+        CREATE TABLE child (id INTEGER PRIMARY KEY, x INTEGER, y INTEGER, FOREIGN KEY (x, y) REFERENCES pair);
+        """)
         #expect(derived.foreignKeys == [sqlRelation("child", ["x", "y"], "pair", ["b", "a"])])
     }
 
     // kills: composite FKs are split per column, regrouped wrongly, or columns sorted instead of ordered by seq
     @Test func compositeForeignKeyIsOneRelationInSeqOrder() throws {
         let derived = try derive("""
-            CREATE TABLE pair (a INTEGER, b INTEGER, PRIMARY KEY (a, b));
-            CREATE TABLE child (id INTEGER PRIMARY KEY, x INTEGER, y INTEGER,
-              FOREIGN KEY (y, x) REFERENCES pair (b, a));
-            """)
+        CREATE TABLE pair (a INTEGER, b INTEGER, PRIMARY KEY (a, b));
+        CREATE TABLE child (id INTEGER PRIMARY KEY, x INTEGER, y INTEGER,
+          FOREIGN KEY (y, x) REFERENCES pair (b, a));
+        """)
         #expect(derived.foreignKeys == [sqlRelation("child", ["y", "x"], "pair", ["b", "a"])])
     }
 
     // kills: two FKs from one table to one parent are merged or one is lost (grouping by wrong key)
     @Test func twoForeignKeysToSameParentStaySeparate() throws {
         let derived = try derive("""
-            CREATE TABLE users (id INTEGER PRIMARY KEY);
-            CREATE TABLE messages (id INTEGER PRIMARY KEY, sender_id INTEGER REFERENCES users(id),
-              receiver_id INTEGER REFERENCES users(id) ON DELETE SET NULL);
-            """)
+        CREATE TABLE users (id INTEGER PRIMARY KEY);
+        CREATE TABLE messages (id INTEGER PRIMARY KEY, sender_id INTEGER REFERENCES users(id),
+          receiver_id INTEGER REFERENCES users(id) ON DELETE SET NULL);
+        """)
         #expect(derived.foreignKeys == [
             sqlRelation("messages", ["receiver_id"], "users", ["id"], onDelete: "SET NULL"),
             sqlRelation("messages", ["sender_id"], "users", ["id"]),
@@ -446,9 +446,9 @@ struct SQLiteSchemaDeriverTests {
     ])
     func foreignKeyActions(onDelete: String, onUpdate: String) throws {
         let derived = try derive("""
-            CREATE TABLE p (id INTEGER PRIMARY KEY);
-            CREATE TABLE c (id INTEGER PRIMARY KEY, p_id INTEGER DEFAULT 1 REFERENCES p(id) ON DELETE \(onDelete) ON UPDATE \(onUpdate));
-            """)
+        CREATE TABLE p (id INTEGER PRIMARY KEY);
+        CREATE TABLE c (id INTEGER PRIMARY KEY, p_id INTEGER DEFAULT 1 REFERENCES p(id) ON DELETE \(onDelete) ON UPDATE \(onUpdate));
+        """)
         #expect(derived.foreignKeys == [sqlRelation("c", ["p_id"], "p", ["id"], onDelete: onDelete, onUpdate: onUpdate)])
     }
 
@@ -461,9 +461,9 @@ struct SQLiteSchemaDeriverTests {
     // kills: a FK to a UNIQUE non-PK column is rejected or rewritten to the PK
     @Test func foreignKeyToUniqueColumn() throws {
         let derived = try derive("""
-            CREATE TABLE countries (id INTEGER PRIMARY KEY, code TEXT UNIQUE);
-            CREATE TABLE cities (id INTEGER PRIMARY KEY, country_code TEXT REFERENCES countries(code));
-            """)
+        CREATE TABLE countries (id INTEGER PRIMARY KEY, code TEXT UNIQUE);
+        CREATE TABLE cities (id INTEGER PRIMARY KEY, country_code TEXT REFERENCES countries(code));
+        """)
         #expect(derived.foreignKeys == [sqlRelation("cities", ["country_code"], "countries", ["code"])])
     }
 
@@ -479,17 +479,17 @@ struct SQLiteSchemaDeriverTests {
     // kills: FKs are returned in declaration order instead of Relation order
     @Test func foreignKeysAreSortedAndIndependentOfCreationOrder() throws {
         let forward = try derive("""
-            CREATE TABLE a (id INTEGER PRIMARY KEY);
-            CREATE TABLE b (id INTEGER PRIMARY KEY);
-            CREATE TABLE z_child (id INTEGER PRIMARY KEY, x INTEGER REFERENCES b(id), a_id INTEGER REFERENCES a(id));
-            CREATE TABLE m_child (id INTEGER PRIMARY KEY, a_id INTEGER REFERENCES a(id));
-            """)
+        CREATE TABLE a (id INTEGER PRIMARY KEY);
+        CREATE TABLE b (id INTEGER PRIMARY KEY);
+        CREATE TABLE z_child (id INTEGER PRIMARY KEY, x INTEGER REFERENCES b(id), a_id INTEGER REFERENCES a(id));
+        CREATE TABLE m_child (id INTEGER PRIMARY KEY, a_id INTEGER REFERENCES a(id));
+        """)
         let reversed = try derive("""
-            CREATE TABLE m_child (id INTEGER PRIMARY KEY, a_id INTEGER REFERENCES a(id));
-            CREATE TABLE z_child (id INTEGER PRIMARY KEY, a_id INTEGER REFERENCES a(id), x INTEGER REFERENCES b(id));
-            CREATE TABLE b (id INTEGER PRIMARY KEY);
-            CREATE TABLE a (id INTEGER PRIMARY KEY);
-            """)
+        CREATE TABLE m_child (id INTEGER PRIMARY KEY, a_id INTEGER REFERENCES a(id));
+        CREATE TABLE z_child (id INTEGER PRIMARY KEY, a_id INTEGER REFERENCES a(id), x INTEGER REFERENCES b(id));
+        CREATE TABLE b (id INTEGER PRIMARY KEY);
+        CREATE TABLE a (id INTEGER PRIMARY KEY);
+        """)
         let expected = [
             sqlRelation("m_child", ["a_id"], "a", ["id"]),
             sqlRelation("z_child", ["a_id"], "a", ["id"]),
@@ -518,22 +518,22 @@ struct SQLiteSchemaDeriverTests {
     // kills: tables, indexes, views, triggers are not sorted by Unicode scalar order (catalog order, UTF-16, locale)
     @Test func everythingIsSortedByScalarOrder() throws {
         let derived = try derive(#"""
-            CREATE TABLE "Zeta" (a INTEGER);
-            CREATE TABLE "alpha" (a INTEGER);
-            CREATE TABLE "Beta" (a INTEGER);
-            CREATE TABLE "\#u{1F600}" (a INTEGER);
-            CREATE TABLE "\#u{FF5E}" (a INTEGER);
-            CREATE TABLE "\#u{E9}" (a INTEGER);
-            CREATE INDEX zz_idx ON alpha (a);
-            CREATE INDEX "Aa_idx" ON alpha (a);
-            CREATE INDEX mm_idx ON alpha (a);
-            CREATE VIEW v_b AS SELECT a FROM alpha;
-            CREATE VIEW "V_a" AS SELECT a FROM alpha;
-            CREATE VIEW v_c AS SELECT a FROM alpha;
-            CREATE TRIGGER trg_z AFTER INSERT ON alpha BEGIN SELECT 1; END;
-            CREATE TRIGGER "TRG_a" AFTER INSERT ON Beta BEGIN SELECT 1; END;
-            CREATE TRIGGER trg_m AFTER INSERT ON Zeta BEGIN SELECT 1; END;
-            """#)
+        CREATE TABLE "Zeta" (a INTEGER);
+        CREATE TABLE "alpha" (a INTEGER);
+        CREATE TABLE "Beta" (a INTEGER);
+        CREATE TABLE "\#u{1F600}" (a INTEGER);
+        CREATE TABLE "\#u{FF5E}" (a INTEGER);
+        CREATE TABLE "\#u{E9}" (a INTEGER);
+        CREATE INDEX zz_idx ON alpha (a);
+        CREATE INDEX "Aa_idx" ON alpha (a);
+        CREATE INDEX mm_idx ON alpha (a);
+        CREATE VIEW v_b AS SELECT a FROM alpha;
+        CREATE VIEW "V_a" AS SELECT a FROM alpha;
+        CREATE VIEW v_c AS SELECT a FROM alpha;
+        CREATE TRIGGER trg_z AFTER INSERT ON alpha BEGIN SELECT 1; END;
+        CREATE TRIGGER "TRG_a" AFTER INSERT ON Beta BEGIN SELECT 1; END;
+        CREATE TRIGGER trg_m AFTER INSERT ON Zeta BEGIN SELECT 1; END;
+        """#)
         #expect(derived.database.tables.map(\.name) == ["Beta", "Zeta", "alpha", "\u{E9}", "\u{FF5E}", "\u{1F600}"])
         #expect(try table(derived, "alpha").indexes.map(\.name) == ["Aa_idx", "mm_idx", "zz_idx"])
         #expect(derived.database.views.map(\.name) == ["V_a", "v_b", "v_c"])
@@ -543,10 +543,10 @@ struct SQLiteSchemaDeriverTests {
     // kills: autoindex vs created index ordering is by creation time rather than name
     @Test func indexesIncludeAutoindexesSortedByName() throws {
         let derived = try derive("""
-            CREATE TABLE t (id TEXT PRIMARY KEY, email TEXT UNIQUE);
-            CREATE INDEX a_first ON t (email);
-            CREATE INDEX z_last ON t (id);
-            """)
+        CREATE TABLE t (id TEXT PRIMARY KEY, email TEXT UNIQUE);
+        CREATE INDEX a_first ON t (email);
+        CREATE INDEX z_last ON t (id);
+        """)
         #expect(try table(derived, "t").indexes.map(\.name) == ["a_first", "sqlite_autoindex_t_1", "sqlite_autoindex_t_2", "z_last"])
     }
 
@@ -555,10 +555,10 @@ struct SQLiteSchemaDeriverTests {
     // kills: view columns are not in result order or aliases are ignored; views leak into tables
     @Test func viewsAndTriggers() throws {
         let derived = try derive("""
-            CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT, secret TEXT);
-            CREATE VIEW public_t AS SELECT name AS label, id FROM t;
-            CREATE TRIGGER t_after_insert AFTER INSERT ON t BEGIN UPDATE t SET name = 'x' WHERE id = NEW.id; END;
-            """)
+        CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT, secret TEXT);
+        CREATE VIEW public_t AS SELECT name AS label, id FROM t;
+        CREATE TRIGGER t_after_insert AFTER INSERT ON t BEGIN UPDATE t SET name = 'x' WHERE id = NEW.id; END;
+        """)
         #expect(derived.database.tables.map(\.name) == ["t"])
         #expect(derived.database.views == [SQLView(name: "public_t", columns: ["label", "id"])])
         #expect(derived.database.triggers == [SQLTrigger(name: "t_after_insert", table: "t")])
@@ -567,10 +567,10 @@ struct SQLiteSchemaDeriverTests {
     // kills: a trigger on a view is attributed to the wrong object
     @Test func triggerOnViewReportsViewName() throws {
         let derived = try derive("""
-            CREATE TABLE t (id INTEGER PRIMARY KEY);
-            CREATE VIEW vw AS SELECT id FROM t;
-            CREATE TRIGGER vw_insert INSTEAD OF INSERT ON vw BEGIN INSERT INTO t (id) VALUES (NEW.id); END;
-            """)
+        CREATE TABLE t (id INTEGER PRIMARY KEY);
+        CREATE VIEW vw AS SELECT id FROM t;
+        CREATE TRIGGER vw_insert INSTEAD OF INSERT ON vw BEGIN INSERT INTO t (id) VALUES (NEW.id); END;
+        """)
         #expect(derived.database.triggers == [SQLTrigger(name: "vw_insert", table: "vw")])
     }
 
@@ -579,12 +579,12 @@ struct SQLiteSchemaDeriverTests {
     // kills: quotes, spaces, non-ASCII, or mixed case in identifiers are altered or unescaped
     @Test func quotedAndUnicodeIdentifiersAreVerbatim() throws {
         let derived = try derive(#"""
-            CREATE TABLE "Order Items" ("line ""no""" INTEGER PRIMARY KEY, "caf\#u{E9} \#u{2615}" TEXT NOT NULL DEFAULT 'it''s', "MixedCase" TEXT);
-            CREATE INDEX "idx ""q""" ON "Order Items" ("caf\#u{E9} \#u{2615}");
-            CREATE VIEW "v \#u{65E5}\#u{672C}" AS SELECT "caf\#u{E9} \#u{2615}" AS "\#u{FC}" FROM "Order Items";
-            CREATE TRIGGER "trg ""x""" AFTER INSERT ON "Order Items" BEGIN SELECT 1; END;
-            CREATE TABLE refs (id INTEGER PRIMARY KEY, k INTEGER REFERENCES "Order Items"("line ""no"""));
-            """#)
+        CREATE TABLE "Order Items" ("line ""no""" INTEGER PRIMARY KEY, "caf\#u{E9} \#u{2615}" TEXT NOT NULL DEFAULT 'it''s', "MixedCase" TEXT);
+        CREATE INDEX "idx ""q""" ON "Order Items" ("caf\#u{E9} \#u{2615}");
+        CREATE VIEW "v \#u{65E5}\#u{672C}" AS SELECT "caf\#u{E9} \#u{2615}" AS "\#u{FC}" FROM "Order Items";
+        CREATE TRIGGER "trg ""x""" AFTER INSERT ON "Order Items" BEGIN SELECT 1; END;
+        CREATE TABLE refs (id INTEGER PRIMARY KEY, k INTEGER REFERENCES "Order Items"("line ""no"""));
+        """#)
         let items = try table(derived, "Order Items")
         #expect(items.columns.map(\.name) == [#"line "no""#, "caf\u{E9} \u{2615}", "MixedCase"])
         #expect(items.columns[1].defaultValue == "'it''s'")
@@ -598,10 +598,10 @@ struct SQLiteSchemaDeriverTests {
     // kills: identifiers differing only by case are merged, or sorted case-insensitively
     @Test func caseDifferingNamesAreDistinct() throws {
         let derived = try derive(#"""
-            CREATE TABLE "Users" (a INTEGER);
-            CREATE TABLE "users2" (a INTEGER);
-            CREATE TABLE users_lower (A INTEGER, "a_b" INTEGER);
-            """#)
+        CREATE TABLE "Users" (a INTEGER);
+        CREATE TABLE "users2" (a INTEGER);
+        CREATE TABLE users_lower (A INTEGER, "a_b" INTEGER);
+        """#)
         #expect(derived.database.tables.map(\.name) == ["Users", "users2", "users_lower"])
         #expect(try table(derived, "users_lower").columns.map(\.name) == ["A", "a_b"])
     }

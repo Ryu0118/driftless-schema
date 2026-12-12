@@ -1,5 +1,5 @@
-import Testing
 import SchemaCore
+import Testing
 
 private func file(_ p: String, _ contents: String) -> GeneratedFile {
     GeneratedFile(path: path(p), contents: contents)
@@ -9,7 +9,7 @@ private func plan(_ files: [GeneratedFile], owned: [String] = []) -> GenerationP
     GenerationPlan(files: files.sorted(), ownedDirectories: owned.map(path))
 }
 
-@Suite struct DriftDetectorTests {
+struct DriftDetectorTests {
     // kills: false drift on identical content; empty plan producing entries
     @Test func upToDate() {
         let fs = FakeFileSystem(files: ["generated/schema.json": "{}\n", "docs/index.html": "<html>\n"], emptyDirectories: [])
@@ -70,7 +70,9 @@ private func plan(_ files: [GeneratedFile], owned: [String] = []) -> GenerationP
         let fs = FakeFileSystem(files: ["f.txt": actual])
         let result = DriftDetector.detect(plan: plan([file("f.txt", expected)]), in: fs)
         #expect(result.count == 1)
-        if case .modified = result.first {} else { Issue.record("expected .modified, got \(result)") }
+        if case .modified = result.first {} else {
+            Issue.record("expected .modified, got \(result)")
+        }
     }
 
     // kills: empty expected content on an empty existing file reported as drift

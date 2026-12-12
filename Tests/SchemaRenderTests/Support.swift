@@ -64,7 +64,7 @@ func tableNames(_ page: DiagramPage?, database: String = "main") -> Set<String> 
     return Set(page.graph.nodes.filter { $0.kind != .external }.map { String($0.id.dropFirst(prefix.count)) })
 }
 
-func diagnostics<T>(_ body: () throws(Diagnostics) -> T) -> Diagnostics? {
+func diagnostics(_ body: () throws(Diagnostics) -> some Any) -> Diagnostics? {
     do {
         _ = try body()
         return nil
@@ -79,8 +79,13 @@ func node(_ name: String, rows: [DiagramRow] = [], kind: DiagramNodeKind = .tabl
     DiagramNode(id: "sql:main.\(name)", kind: kind, title: name, rows: rows, link: link)
 }
 
-func pkRow(_ text: String = "id INTEGER") -> DiagramRow { DiagramRow(text: text, marker: .primaryKey) }
-func refRow(_ text: String) -> DiagramRow { DiagramRow(text: text, marker: .reference) }
+func pkRow(_ text: String = "id INTEGER") -> DiagramRow {
+    DiagramRow(text: text, marker: .primaryKey)
+}
+
+func refRow(_ text: String) -> DiagramRow {
+    DiagramRow(text: text, marker: .reference)
+}
 
 func edge(_ from: String, _ to: String, _ style: DiagramEdgeStyle = .foreignKey, label: String = "x_id -> id") -> DiagramEdge {
     DiagramEdge(from: "sql:main.\(from)", to: "sql:main.\(to)", style: style, label: label)
@@ -113,9 +118,15 @@ func sandboxViolations(_ text: String) -> [String] {
     for forbidden in ["<script", "<style", "<link", "<img", "<iframe", "<image", "@import", "url(", "http:", "https:", "src=", "javascript:"] where lower.contains(forbidden) {
         problems.append("contains \(forbidden)")
     }
-    if !regexMatches(#"[\s"']style\s*="#, in: lower).isEmpty { problems.append("style attribute") }
-    if !regexMatches(#"[\s"']class\s*="#, in: lower).isEmpty { problems.append("class attribute") }
-    if !regexMatches(#"[\s"']on[a-z]+\s*="#, in: lower).isEmpty { problems.append("on* attribute") }
+    if !regexMatches(#"[\s"']style\s*="#, in: lower).isEmpty {
+        problems.append("style attribute")
+    }
+    if !regexMatches(#"[\s"']class\s*="#, in: lower).isEmpty {
+        problems.append("class attribute")
+    }
+    if !regexMatches(#"[\s"']on[a-z]+\s*="#, in: lower).isEmpty {
+        problems.append("on* attribute")
+    }
     for href in hrefValues(in: text) where regexMatches(#"^[a-z0-9-]+\.html$"#, in: href).isEmpty {
         problems.append("non-relative href \(href)")
     }

@@ -1,10 +1,9 @@
 import Foundation
+import SchemaCore
+@testable import SchemaFirestore
 import Testing
 
-@testable import SchemaFirestore
-import SchemaCore
-
-@Suite struct FirestoreSchemaJSONSchemaTests {
+struct FirestoreSchemaJSONSchemaTests {
     private func object() throws -> [String: Any] {
         let data = Data(FirestoreSchemaJSONSchema.text.utf8)
         return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])

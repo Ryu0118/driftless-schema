@@ -1,5 +1,5 @@
-import Testing
 import SchemaCore
+import Testing
 
 private let relFile = "schema/relations.yml"
 
@@ -34,11 +34,10 @@ private let fkAuthor = Relation(
 )
 
 private func declared(_ from: String, _ to: String, line: Int? = 1) -> DeclaredRelation {
-    let target: DeclaredRelationTarget
-    if to.hasPrefix("firestore:") {
-        target = .firestore(cpath(String(to.dropFirst("firestore:".count))))
+    let target: DeclaredRelationTarget = if to.hasPrefix("firestore:") {
+        .firestore(cpath(String(to.dropFirst("firestore:".count))))
     } else {
-        target = .sql(colRef(to))
+        .sql(colRef(to))
     }
     return DeclaredRelation(from: colRef(from), to: target, note: nil, location: line.map { loc($0, file: relFile) })
 }
@@ -63,7 +62,7 @@ private func failed(
     }
 }
 
-@Suite struct RelationResolverTests {
+struct RelationResolverTests {
     // kills: empty input producing relations or throwing
     @Test func emptyInput() throws {
         #expect(try resolve([]) == [])
@@ -108,7 +107,7 @@ private func failed(
         let a = try resolve(fks: [fkPostID], declared: [d1, d2, d3])
         let b = try resolve(fks: [fkPostID], declared: [d3, d2, d1])
         #expect(a == b)
-        #expect(a == (try resolve(fks: [fkPostID], declared: [d1, d2, d3])))
+        #expect(try a == resolve(fks: [fkPostID], declared: [d1, d2, d3]))
     }
 
     // kills: same `from` with a different `to` wrongly reported as duplicate

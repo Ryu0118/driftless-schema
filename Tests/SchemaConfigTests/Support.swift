@@ -18,7 +18,7 @@ func parseConfig(
     eol: String = "\n"
 ) -> Result<ProjectConfig, Diagnostics> {
     do {
-        return .success(try ProjectConfigParser.parse(yaml: yamlText(lines, eol: eol), file: pp(file)))
+        return try .success(ProjectConfigParser.parse(yaml: yamlText(lines, eol: eol), file: pp(file)))
     } catch {
         return .failure(error)
     }
@@ -26,18 +26,18 @@ func parseConfig(
 
 func configOK(_ lines: [String], file: String = "driftless.yml", eol: String = "\n") throws -> ProjectConfig {
     switch parseConfig(lines, file: file, eol: eol) {
-    case .success(let config): return config
-    case .failure(let diagnostics): throw diagnostics
+    case let .success(config): config
+    case let .failure(diagnostics): throw diagnostics
     }
 }
 
 func configFailure(_ lines: [String], file: String = "driftless.yml", eol: String = "\n") throws -> Diagnostics {
     switch parseConfig(lines, file: file, eol: eol) {
-    case .success(let config):
+    case let .success(config):
         Issue.record("expected failure but parsed: \(config)")
         throw DriftlessError(code: .configInvalidValue, message: "unexpected success")
-    case .failure(let diagnostics):
-        return diagnostics
+    case let .failure(diagnostics):
+        diagnostics
     }
 }
 
@@ -47,7 +47,7 @@ func parseRelations(
     eol: String = "\n"
 ) -> Result<[DeclaredRelation], Diagnostics> {
     do {
-        return .success(try RelationsOverlayParser.parse(yaml: yamlText(lines, eol: eol), file: pp(file)))
+        return try .success(RelationsOverlayParser.parse(yaml: yamlText(lines, eol: eol), file: pp(file)))
     } catch {
         return .failure(error)
     }
@@ -55,18 +55,18 @@ func parseRelations(
 
 func relationsOK(_ lines: [String], file: String = "schema/relations.yml", eol: String = "\n") throws -> [DeclaredRelation] {
     switch parseRelations(lines, file: file, eol: eol) {
-    case .success(let relations): return relations
-    case .failure(let diagnostics): throw diagnostics
+    case let .success(relations): relations
+    case let .failure(diagnostics): throw diagnostics
     }
 }
 
 func relationsFailure(_ lines: [String], file: String = "schema/relations.yml", eol: String = "\n") throws -> Diagnostics {
     switch parseRelations(lines, file: file, eol: eol) {
-    case .success(let relations):
+    case let .success(relations):
         Issue.record("expected failure but parsed: \(relations)")
         throw DriftlessError(code: .relationsInvalidYAML, message: "unexpected success")
-    case .failure(let diagnostics):
-        return diagnostics
+    case let .failure(diagnostics):
+        diagnostics
     }
 }
 
@@ -81,7 +81,7 @@ extension String {
         var result = ""
         var rest = Substring(self)
         while let range = rest.range(of: target) {
-            result += rest[rest.startIndex..<range.lowerBound]
+            result += rest[rest.startIndex ..< range.lowerBound]
             result += replacement
             rest = rest[range.upperBound...]
         }
@@ -90,8 +90,8 @@ extension String {
     }
 }
 
-extension Substring {
-    fileprivate func range(of target: String) -> Range<Index>? {
+private extension Substring {
+    func range(of target: String) -> Range<Index>? {
         let t = Array(target)
         var i = startIndex
         while i < endIndex {
@@ -101,7 +101,9 @@ extension Substring {
                 j = index(after: j)
                 k += 1
             }
-            if k == t.count { return i..<j }
+            if k == t.count {
+                return i ..< j
+            }
             i = index(after: i)
         }
         return nil

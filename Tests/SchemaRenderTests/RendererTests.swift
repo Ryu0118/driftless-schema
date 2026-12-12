@@ -121,9 +121,11 @@ struct SVGRendererTests {
         var cursor = output.startIndex
         for e in g.edges {
             let tooltip = "<title>" + e.label.replacingOccurrences(of: ">", with: "&gt;") + "</title>"
-            let found = output.range(of: tooltip, range: cursor..<output.endIndex)
+            let found = output.range(of: tooltip, range: cursor ..< output.endIndex)
             #expect(found != nil, "\(e.label) out of order")
-            if let found { cursor = found.upperBound }
+            if let found {
+                cursor = found.upperBound
+            }
         }
     }
 }
@@ -149,7 +151,7 @@ struct HTMLRendererTests {
         let markers = ["<meta charset=\"utf-8\">", "<title>", "href=\"index.html\"", "<svg", "<ul>"]
         var cursor = html.startIndex
         for marker in markers {
-            let found = try #require(html.range(of: marker, range: cursor..<html.endIndex), "missing or misordered \(marker)")
+            let found = try #require(html.range(of: marker, range: cursor ..< html.endIndex), "missing or misordered \(marker)")
             cursor = found.lowerBound
         }
     }
@@ -165,7 +167,9 @@ struct HTMLRendererTests {
 
     // kills: CRLF, trailing whitespace, missing or doubled final newline
     @Test func outputFollowsTextFormatRules() {
-        for page in site.pages { assertTextFormat(HTMLRenderer.renderPage(page, site: site)) }
+        for page in site.pages {
+            assertTextFormat(HTMLRenderer.renderPage(page, site: site))
+        }
         assertTextFormat(HTMLRenderer.renderIndex(site))
     }
 
@@ -181,13 +185,13 @@ struct HTMLRendererTests {
     @Test func pageListContainsOnlyExternalPages() throws {
         let html = HTMLRenderer.renderPage(site.pages[0], site: site)
         let start = try #require(html.range(of: "<ul>"))
-        let end = try #require(html.range(of: "</ul>", range: start.upperBound..<html.endIndex))
-        let list = String(html[start.upperBound..<end.lowerBound])
+        let end = try #require(html.range(of: "</ul>", range: start.upperBound ..< html.endIndex))
+        let list = String(html[start.upperBound ..< end.lowerBound])
         #expect(hrefValues(in: list) == ["sql-main-b.html"])
     }
 
     // kills: unescaped title in <title>
-    @Test func pageTitleIsEscaped() throws {
+    @Test func pageTitleIsEscaped() {
         let hostile = DiagramPage(id: "p", title: "</title><script>alert(1)</script> & co", graph: graph([node("t", rows: [pkRow()])], []))
         let html = HTMLRenderer.renderPage(hostile, site: site)
         #expect(!html.contains("<script"))

@@ -1,5 +1,5 @@
-import Testing
 import SchemaCore
+import Testing
 
 private func db(_ name: String, tables: [SQLTable] = [], views: [SQLView] = [], triggers: [SQLTrigger] = []) -> SQLDatabase {
     SQLDatabase(name: name, tables: tables, views: views, triggers: triggers)
@@ -9,7 +9,7 @@ private func table(_ name: String, columns: [SQLColumn] = [], indexes: [SQLIndex
     SQLTable(name: name, columns: columns, indexes: indexes)
 }
 
-@Suite struct SchemaModelTests {
+struct SchemaModelTests {
     // kills: any byte of the SPEC worked example differing (key order, indent, null handling, relation order)
     @Test func specExampleBytesFromCanonicalInputOrder() {
         #expect(specExampleModel(reversed: false).modelJSONText() == SpecExample.modelJSON)
@@ -87,9 +87,11 @@ private func table(_ name: String, columns: [SQLColumn] = [], indexes: [SQLIndex
         let text = tableModel.modelJSONText()
         var last = text.startIndex
         for n in expected {
-            let r = text.range(of: "\"name\": \"\(n)\"", range: last..<text.endIndex)
+            let r = text.range(of: "\"name\": \"\(n)\"", range: last ..< text.endIndex)
             #expect(r != nil, "table \(n) out of order or missing")
-            if let r { last = r.upperBound }
+            if let r {
+                last = r.upperBound
+            }
         }
     }
 
@@ -122,7 +124,7 @@ private func table(_ name: String, columns: [SQLColumn] = [], indexes: [SQLIndex
     }
 
     // kills: Firestore collections / subcollections / nested map fields keeping input order
-    @Test func firestoreTreeIsSortedAtEveryLevel() {
+    @Test func firestoreTreeIsSortedAtEveryLevel() throws {
         func c(_ n: String, fields: [FirestoreField] = [], subs: [FirestoreCollection] = []) -> FirestoreCollection {
             FirestoreCollection(name: n, access: .client, documentID: FirestoreDocumentID(name: "id"), fields: fields, collections: subs)
         }
@@ -135,7 +137,7 @@ private func table(_ name: String, columns: [SQLColumn] = [], indexes: [SQLIndex
             ]),
             relations: []
         )
-        let roots = model.firestore!.collections
+        let roots = try #require(model.firestore?.collections)
         #expect(roots.map(\.name) == ["aa", "zz"])
         #expect(roots[1].collections.map(\.name) == ["S", "t"])
         #expect(roots[0].fields.map(\.name) == ["Q", "m", "q"])

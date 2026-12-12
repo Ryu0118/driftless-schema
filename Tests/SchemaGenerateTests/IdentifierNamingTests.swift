@@ -7,7 +7,9 @@ struct IdentifierNamingTests {
     struct WordsCase: Sendable, CustomTestStringConvertible {
         let raw: String
         let words: [String]
-        var testDescription: String { "\(raw.debugDescription)" }
+        var testDescription: String {
+            "\(raw.debugDescription)"
+        }
     }
 
     // kills: wrong separator set, no case-boundary split, no acronym split, splitting letters from digits,

@@ -1,7 +1,7 @@
-import Testing
 import SchemaCore
+import Testing
 
-@Suite struct CollectionPathTests {
+struct CollectionPathTests {
     // kills: segments split wrongly, description not the inverse of parsing
     @Test(arguments: [
         ("users", ["users"]),
@@ -42,7 +42,7 @@ import SchemaCore
     // kills: ordering by joined string, case-insensitive ordering, prefix not first
     @Test(arguments: [
         ("a", "a/b"),
-        ("users/bookmarks", "users-x"),   // joined strings would order users-x first
+        ("users/bookmarks", "users-x"), // joined strings would order users-x first
         ("a/b", "a/c"),
         ("Users", "users"),
         ("a/z", "b"),
@@ -59,7 +59,7 @@ import SchemaCore
     }
 }
 
-@Suite struct SQLReferenceParsingTests {
+struct SQLReferenceParsingTests {
     // kills: wrong field assignment, description not the inverse of parsing
     @Test func columnReferenceParses() throws {
         let r = try SQLColumnReference(parsing: "main.users.id", location: nil)
@@ -125,7 +125,7 @@ import SchemaCore
     }
 }
 
-@Suite struct FirestoreSchemaQueryTests {
+struct FirestoreSchemaQueryTests {
     private func coll(_ name: String, _ children: [FirestoreCollection] = [], id: String = "id") -> FirestoreCollection {
         FirestoreCollection(name: name, access: .client, documentID: FirestoreDocumentID(name: id), collections: children)
     }

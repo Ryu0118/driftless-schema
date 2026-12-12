@@ -9,7 +9,9 @@ enum Lang: String, CaseIterable, Sendable, CustomTestStringConvertible {
     case swift
     case typeScript
 
-    var testDescription: String { rawValue }
+    var testDescription: String {
+        rawValue
+    }
 }
 
 let swiftOutputPath = ProjectPath(components: ["generated", "Schema.swift"])
@@ -27,11 +29,15 @@ func emitFile(
     switch lang {
     case .swift:
         var options = SwiftAccessorOptions(path: swiftOutputPath, accessLevel: level, scopes: scopes)
-        if let namespace { options.namespace = namespace }
+        if let namespace {
+            options.namespace = namespace
+        }
         return try SwiftAccessorEmitter.emit(model: model, options: options)
     case .typeScript:
         var options = TypeScriptAccessorOptions(path: tsOutputPath, scopes: scopes)
-        if let namespace { options.namespace = namespace }
+        if let namespace {
+            options.namespace = namespace
+        }
         return try TypeScriptAccessorEmitter.emit(model: model, options: options)
     }
 }

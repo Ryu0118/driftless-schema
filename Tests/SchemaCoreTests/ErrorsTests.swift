@@ -1,14 +1,14 @@
-import Testing
 import SchemaCore
+import Testing
 
 private func err(_ code: ErrorCode, _ message: String = "m", _ location: SourceLocation? = nil) -> DriftlessError {
     DriftlessError(code: code, message: message, location: location)
 }
 
-@Suite struct ErrorsTests {
+struct ErrorsTests {
     // kills: renamed / missing / extra error codes (the codes are a stable contract, SPEC section 8)
     @Test func errorCodeContract() {
-        let expected: Set<String> = [
+        let expected: Set = [
             "path-outside-project", "file-read-failed", "file-write-failed",
             "config-invalid-yaml", "config-unsupported-version", "config-unknown-key", "config-missing-key",
             "config-invalid-value", "config-duplicate-database", "config-duplicate-output-path",

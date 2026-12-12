@@ -1,41 +1,41 @@
-import Testing
 import SchemaCore
 import SchemaSQLite
+import Testing
 
 @Suite("DrizzleExport")
 struct DrizzleExportTests {
     private let drizzleSQL = """
+    CREATE TABLE `users` (
+    \t`id` text PRIMARY KEY NOT NULL,
+    \t`email` text NOT NULL
+    );
+    --> statement-breakpoint
+    CREATE TABLE `posts` (
+    \t`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+    \t`author_id` text NOT NULL,
+    \t`title` text NOT NULL,
+    \tFOREIGN KEY (`author_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade
+    );
+    --> statement-breakpoint
+    CREATE UNIQUE INDEX `users_email_unique` ON `users` (`email`);
+    """
+
+    private let equivalentMigrations = [
+        file("0001_users.sql", """
         CREATE TABLE `users` (
         \t`id` text PRIMARY KEY NOT NULL,
         \t`email` text NOT NULL
         );
-        --> statement-breakpoint
+        """),
+        file("0002_posts.sql", """
         CREATE TABLE `posts` (
         \t`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
         \t`author_id` text NOT NULL,
         \t`title` text NOT NULL,
         \tFOREIGN KEY (`author_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade
         );
-        --> statement-breakpoint
         CREATE UNIQUE INDEX `users_email_unique` ON `users` (`email`);
-        """
-
-    private let equivalentMigrations = [
-        file("0001_users.sql", """
-            CREATE TABLE `users` (
-            \t`id` text PRIMARY KEY NOT NULL,
-            \t`email` text NOT NULL
-            );
-            """),
-        file("0002_posts.sql", """
-            CREATE TABLE `posts` (
-            \t`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-            \t`author_id` text NOT NULL,
-            \t`title` text NOT NULL,
-            \tFOREIGN KEY (`author_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade
-            );
-            CREATE UNIQUE INDEX `users_email_unique` ON `users` (`email`);
-            """),
+        """),
     ]
 
     // kills: the set is named after the wrong path component or has several files
@@ -153,7 +153,7 @@ struct DrizzleExportRefresherTests {
     @Test(arguments: [Int32(1), 2, 127, 255, -1])
     func nonZeroExitFails(exitCode: Int32) {
         let runner = FakeRunner(stdout: "CREATE TABLE a (x);\n", stderr: "boom: export failed", exitCode: exitCode)
-        guard case .failure(let error) = refresh(runner) else {
+        guard case let .failure(error) = refresh(runner) else {
             Issue.record("expected failure")
             return
         }
@@ -163,7 +163,7 @@ struct DrizzleExportRefresherTests {
 
     // kills: empty output with exit 0 overwrites the committed export with an empty file
     @Test func emptyOutputFails() {
-        guard case .failure(let error) = refresh(FakeRunner(stdout: "", stderr: "nothing to export")) else {
+        guard case let .failure(error) = refresh(FakeRunner(stdout: "", stderr: "nothing to export")) else {
             Issue.record("expected failure")
             return
         }
@@ -173,7 +173,7 @@ struct DrizzleExportRefresherTests {
     // kills: an unavailable executable is converted into another code or swallowed
     @Test func propagatesUnavailableExecutable() {
         let unavailable = DriftlessError(code: .externalCommandUnavailable, message: "pnpm not found")
-        guard case .failure(let error) = refresh(FakeRunner(.failure(unavailable))) else {
+        guard case let .failure(error) = refresh(FakeRunner(.failure(unavailable))) else {
             Issue.record("expected failure")
             return
         }

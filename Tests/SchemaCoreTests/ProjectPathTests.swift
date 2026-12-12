@@ -1,6 +1,5 @@
-import Testing
 import SchemaCore
-
+import Testing
 
 private let normalizeCases: [(String, [String])] = [
     ("a/b", ["a", "b"]),
@@ -32,8 +31,8 @@ private let orderingCases: [([String], [String])] = [
     ([], ["a"]),
     (["a"], ["a", "b"]),
     (["a", "z"], ["b"]),
-    (["a", "b"], ["a-b"]),      // joined strings compare "a/b" > "a-b"
-    (["a", "b"], ["a.b"]),      // joined strings compare "a.b" < "a/b"
+    (["a", "b"], ["a-b"]), // joined strings compare "a/b" > "a-b"
+    (["a", "b"], ["a.b"]), // joined strings compare "a.b" < "a/b"
     (["B"], ["a"]),
     (["a"], ["b"]),
     (["\u{FF5E}"], ["\u{1F600}"]),
@@ -42,7 +41,7 @@ private let orderingCases: [([String], [String])] = [
 
 private let appendRejectCases: [(String, String)] = [("a", "../.."), ("a/b", "../../.."), ("", ".."), ("a", "/x"), ("a", "b\\c")]
 
-@Suite struct ProjectPathTests {
+struct ProjectPathTests {
     // kills: normalization missing for ./, //, trailing /, inner ., and resolvable ..
     @Test(arguments: normalizeCases)
     func normalizes(raw: String, components: [String]) throws {
@@ -63,7 +62,7 @@ private let appendRejectCases: [(String, String)] = [("a", "../.."), ("a/b", "..
         #expect(ProjectPath.root.components.isEmpty)
         #expect(try ProjectPath("./a//b/").description == "a/b")
         #expect(ProjectPath(components: []) == .root)
-        #expect(ProjectPath(components: ["a", "b"]) == (try ProjectPath("a/b")))
+        #expect(try ProjectPath(components: ["a", "b"]) == ProjectPath("a/b"))
     }
 
     // kills: lastComponent wrong for root or for nested
@@ -78,7 +77,7 @@ private let appendRejectCases: [(String, String)] = [("a", "../.."), ("a/b", "..
         let a = try ProjectPath("a//b/")
         let b = try ProjectPath("./a/x/../b")
         #expect(a == b)
-        #expect(Set([a, b, try ProjectPath("a/b")]).count == 1)
+        #expect(try Set([a, b, ProjectPath("a/b")]).count == 1)
         #expect(try ProjectPath("A/b") != ProjectPath("a/b"))
     }
 

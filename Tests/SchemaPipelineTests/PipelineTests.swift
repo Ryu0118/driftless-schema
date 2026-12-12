@@ -259,7 +259,7 @@ struct BuildModelTests {
                              "\"name\": \"\u{00C9}clair\"", "\"name\": \"\u{00E9}clair\""]
         var cursor = text.startIndex
         for needle in expectedOrder {
-            let range = try #require(text.range(of: needle, range: cursor..<text.endIndex), "missing or out of order: \(needle)")
+            let range = try #require(text.range(of: needle, range: cursor ..< text.endIndex), "missing or out of order: \(needle)")
             cursor = range.upperBound
         }
     }
@@ -351,7 +351,9 @@ struct BuildModelTests {
         fs.delete("db/main/migrations/0001_init.sql")
         fs.delete("db/main/migrations/0002_comments.sql")
         fs.set("db/main/migrations/placeholder.txt", "x")
-        for (name, text) in extra { fs.set("db/main/migrations/\(name)", text) }
+        for (name, text) in extra {
+            fs.set("db/main/migrations/\(name)", text)
+        }
         let (pipeline, config) = try Example.load(fs)
         let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
         #expect(codes(diagnostics).contains(.migrationDirectoryEmpty))
@@ -480,7 +482,8 @@ struct BuildModelTests {
         let fs = Example.makeFS()
         fs.set("firestore.rules", Example.rules.replacingOccurrences(
             of: "    match /users/{userId} {",
-            with: "    match /auditLogs/{logId} {\n      allow read: if true;\n    }\n    match /users/{userId} {"))
+            with: "    match /auditLogs/{logId} {\n      allow read: if true;\n    }\n    match /users/{userId} {"
+        ))
         let (pipeline, config) = try Example.load(fs)
         let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
         #expect(codes(diagnostics).contains(.rulesServerCollectionExposed))

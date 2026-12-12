@@ -1,28 +1,27 @@
 import SchemaCore
-import Testing
-
 @testable import SchemaFirestore
+import Testing
 
 private func wrap(_ body: String, database: String = "database") -> String {
     "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{\(database)}/documents {\n\(body)\n  }\n}\n"
 }
 
-@Suite struct RulesParserTests {
+struct RulesParserTests {
     // kills: wrong flattening, wrong lines, top-level match returned, order not source order
     @Test func specExample() throws {
         let source = """
-            rules_version = '2';
-            service cloud.firestore {
-              match /databases/{database}/documents {
-                match /users/{userId} {
-                  allow read, write: if request.auth.uid == userId;
-                  match /bookmarks/{bookmarkId} {
-                    allow read, write: if request.auth.uid == userId;
-                  }
-                }
+        rules_version = '2';
+        service cloud.firestore {
+          match /databases/{database}/documents {
+            match /users/{userId} {
+              allow read, write: if request.auth.uid == userId;
+              match /bookmarks/{bookmarkId} {
+                allow read, write: if request.auth.uid == userId;
               }
             }
-            """
+          }
+        }
+        """
         #expect(try parseRules(source) == specMatches)
     }
 
@@ -40,14 +39,14 @@ private func wrap(_ body: String, database: String = "database") -> String {
     // kills: sibling matches merged / nested prefix not concatenated across 3 levels / duplicates deduplicated
     @Test func siblingsAndDeepNestingAndDuplicates() throws {
         let body = """
-            match /a/{x} {
-              match /b/{y} {
-                match /c/{z} { }
-              }
-            }
-            match /a/{x} { }
-            match /a/{x} { }
-            """
+        match /a/{x} {
+          match /b/{y} {
+            match /c/{z} { }
+          }
+        }
+        match /a/{x} { }
+        match /a/{x} { }
+        """
         let matches = try parseRules(wrap(body))
         #expect(matches.map(\.segments) == [
             segs("a/{x}"), segs("a/{x}/b/{y}"), segs("a/{x}/b/{y}/c/{z}"), segs("a/{x}"), segs("a/{x}"),
@@ -81,12 +80,12 @@ private func wrap(_ body: String, database: String = "database") -> String {
     // kills: braces / match keywords inside comments are interpreted
     @Test func commentsAreIgnored() throws {
         let body = """
-            // match /fake/{x} {
-            /* match /fake2/{y} { } } } */
-            match /real/{id} { // trailing { comment
-              /* } */
-            }
-            """
+        // match /fake/{x} {
+        /* match /fake2/{y} { } } } */
+        match /real/{id} { // trailing { comment
+          /* } */
+        }
+        """
         let matches = try parseRules(wrap(body))
         #expect(matches.map(\.segments) == [segs("real/{id}")])
     }
@@ -94,14 +93,14 @@ private func wrap(_ body: String, database: String = "database") -> String {
     // kills: braces inside strings counted (double, single, escaped quote)
     @Test func bracesInStringsAreIgnored() throws {
         let body = """
-            match /a/{x} {
-              allow read: if request.auth.token.name == "}";
-              allow write: if request.auth.token.name == '{{{';
-              allow get: if request.auth.token.name == "say \\"}\\" now";
-              match /b/{y} { }
-            }
-            match /c/{z} { }
-            """
+        match /a/{x} {
+          allow read: if request.auth.token.name == "}";
+          allow write: if request.auth.token.name == '{{{';
+          allow get: if request.auth.token.name == "say \\"}\\" now";
+          match /b/{y} { }
+        }
+        match /c/{z} { }
+        """
         let matches = try parseRules(wrap(body))
         #expect(matches.map(\.segments) == [segs("a/{x}"), segs("a/{x}/b/{y}"), segs("c/{z}")])
     }
@@ -109,14 +108,14 @@ private func wrap(_ body: String, database: String = "database") -> String {
     // kills: function blocks (with nested braces) breaking the walk; match text in strings treated as match
     @Test func functionBlocksAreSkipped() throws {
         let body = """
-            function isOwner(uid) {
-              return request.auth.uid == uid && ({a: 1}).a == 1 && "match /x/{y} {" != "";
-            }
-            match /users/{userId} {
-              function inner() { return { }; }
-              allow read: if isOwner(userId);
-            }
-            """
+        function isOwner(uid) {
+          return request.auth.uid == uid && ({a: 1}).a == 1 && "match /x/{y} {" != "";
+        }
+        match /users/{userId} {
+          function inner() { return { }; }
+          allow read: if isOwner(userId);
+        }
+        """
         let matches = try parseRules(wrap(body))
         #expect(matches.map(\.segments) == [segs("users/{userId}")])
     }
@@ -125,15 +124,15 @@ private func wrap(_ body: String, database: String = "database") -> String {
     @Test(arguments: ["\n", "\r\n"])
     func linesAreOneBasedAndCountThroughCommentsAndCRLF(_ eol: String) throws {
         let lines = [
-            "rules_version = '2';",  // 1
-            "service cloud.firestore {",  // 2
-            "  /* spans",  // 3
-            "     lines */",  // 4
-            "  match /databases/{database}/documents {",  // 5
-            "    // note",  // 6
-            "    match /a/{x} {",  // 7
-            "    }",  // 8
-            "    match /b/{y} { }",  // 9
+            "rules_version = '2';", // 1
+            "service cloud.firestore {", // 2
+            "  /* spans", // 3
+            "     lines */", // 4
+            "  match /databases/{database}/documents {", // 5
+            "    // note", // 6
+            "    match /a/{x} {", // 7
+            "    }", // 8
+            "    match /b/{y} { }", // 9
             "  }",
             "}",
         ]

@@ -1,18 +1,21 @@
 import SchemaCore
+@testable import SchemaFirestore
 import Testing
 
-@testable import SchemaFirestore
-
-private func loc(_ line: Int?) -> SchemaCore.SourceLocation { SchemaCore.SourceLocation(file: rulesFile, line: line) }
+private func loc(_ line: Int?) -> SchemaCore.SourceLocation {
+    SchemaCore.SourceLocation(file: rulesFile, line: line)
+}
 
 private func onlyError(_ errors: [DriftlessError], _ code: ErrorCode, line: Int? = nil) {
     #expect(errors.count == 1, "got \(errors)")
     #expect(errors.first?.code == code)
     #expect(errors.first?.location?.file == rulesFile)
-    if let line { #expect(errors.first?.location == loc(line)) }
+    if let line {
+        #expect(errors.first?.location == loc(line))
+    }
 }
 
-@Suite struct RulesConsistencyCheckerTests {
+struct RulesConsistencyCheckerTests {
     // kills: false positives on the spec's consistent example
     @Test func specExampleIsConsistent() throws {
         #expect(try check(specMatches, specSchema) == [])
@@ -21,18 +24,18 @@ private func onlyError(_ errors: [DriftlessError], _ code: ErrorCode, line: Int?
     // kills: parser/checker contract drift (end-to-end on the spec rules text)
     @Test func specRulesTextEndToEnd() throws {
         let source = """
-            rules_version = '2';
-            service cloud.firestore {
-              match /databases/{database}/documents {
-                match /users/{userId} {
-                  allow read, write: if request.auth.uid == userId;
-                  match /bookmarks/{bookmarkId} {
-                    allow read, write: if request.auth.uid == userId;
-                  }
-                }
+        rules_version = '2';
+        service cloud.firestore {
+          match /databases/{database}/documents {
+            match /users/{userId} {
+              allow read, write: if request.auth.uid == userId;
+              match /bookmarks/{bookmarkId} {
+                allow read, write: if request.auth.uid == userId;
               }
             }
-            """
+          }
+        }
+        """
         #expect(try check(parseRules(source), specSchema) == [])
     }
 
@@ -45,24 +48,25 @@ private func onlyError(_ errors: [DriftlessError], _ code: ErrorCode, line: Int?
     // kills: server collection exposure not detected; wrong code or location
     @Test func serverCollectionExposed() throws {
         let matches = specMatches + [match("auditLogs/{logId}", line: 9)]
-        onlyError(try check(matches, specSchema), .rulesServerCollectionExposed, line: 9)
+        try onlyError(check(matches, specSchema), .rulesServerCollectionExposed, line: 9)
     }
 
     // kills: exposure only checked for root collections
     @Test func serverSubcollectionExposedButParentDocumentIsFine() throws {
         let schema = FirestoreSchema(collections: [
-            col("accounts", .client, collections: [col("secrets", .server)])
+            col("accounts", .client, collections: [col("secrets", .server)]),
         ])
         #expect(try check([match("accounts/{a}")], schema) == [])
-        onlyError(
-            try check([match("accounts/{a}"), match("accounts/{a}/secrets/{s}", line: 5)], schema),
-            .rulesServerCollectionExposed, line: 5)
+        try onlyError(
+            check([match("accounts/{a}"), match("accounts/{a}/secrets/{s}", line: 5)], schema),
+            .rulesServerCollectionExposed, line: 5
+        )
     }
 
     // kills: coverage not enforced (root and nested)
     @Test func clientCollectionUncovered() throws {
         let missingNested = [match("users/{u}")]
-        onlyError(try check(missingNested, specSchema), .rulesClientCollectionUncovered)
+        try onlyError(check(missingNested, specSchema), .rulesClientCollectionUncovered)
         let missingAll = try check([], specSchema)
         #expect(codes(missingAll) == [.rulesClientCollectionUncovered, .rulesClientCollectionUncovered])
     }
@@ -91,24 +95,24 @@ private func onlyError(_ errors: [DriftlessError], _ code: ErrorCode, line: Int?
     // kills: paths ending at a collection position accepted (rules match documents)
     @Test(arguments: ["users", "users/{u}/bookmarks", "auditLogs"])
     func oddSegmentCountIsUnknownPath(_ path: String) throws {
-        onlyError(try check(specMatches + [match(path, line: 8)], specSchema), .rulesUnknownPath, line: 8)
+        try onlyError(check(specMatches + [match(path, line: 8)], specSchema), .rulesUnknownPath, line: 8)
     }
 
     // kills: a match with zero segments (should never occur) crashing
     @Test func emptySegmentsDoNotCrashOrCover() throws {
-        #expect(codes(try check([RulesMatch(segments: [], line: 1)], specSchema)).contains(.rulesClientCollectionUncovered))
+        #expect(try codes(check([RulesMatch(segments: [], line: 1)], specSchema)).contains(.rulesClientCollectionUncovered))
     }
 
     // kills: wildcard in collection position accepted
     @Test(arguments: ["{col}/{id}", "users/{u}/{col}/{id}"])
     func wildcardInCollectionPosition(_ path: String) throws {
-        onlyError(try check(specMatches + [match(path, line: 8)], specSchema), .rulesUnsupportedWildcard, line: 8)
+        try onlyError(check(specMatches + [match(path, line: 8)], specSchema), .rulesUnsupportedWildcard, line: 8)
     }
 
     // kills: catch-all accepted by default; wrong code
     @Test(arguments: ["{document=**}", "users/{u}/{d=**}"])
     func catchAllRejectedByDefault(_ path: String) throws {
-        onlyError(try check(specMatches + [match(path, line: 8)], specSchema), .rulesUnsupportedWildcard, line: 8)
+        try onlyError(check(specMatches + [match(path, line: 8)], specSchema), .rulesUnsupportedWildcard, line: 8)
     }
 
     // kills: allowCatchAll not honoured, or catch-all counted as coverage
@@ -154,7 +158,7 @@ private func onlyError(_ errors: [DriftlessError], _ code: ErrorCode, line: Int?
             col("jobs", .server, collections: [col("items", .server)]),
         ])
         let matches = [match("groups/{g}"), match("{p=**}/items/{i}", line: 3)]
-        onlyError(try check(matches, schema), .rulesServerCollectionExposed, line: 3)
+        try onlyError(check(matches, schema), .rulesServerCollectionExposed, line: 3)
     }
 
     // kills: literal document id not counted as coverage; literal in doc position rejected
@@ -165,7 +169,7 @@ private func onlyError(_ errors: [DriftlessError], _ code: ErrorCode, line: Int?
         ])
         let matches = [match("config/global"), match("users/alice/bookmarks/b1")]
         // users itself is uncovered: only the nested path through literal `alice` resolves bookmarks.
-        onlyError(try check(matches, schema), .rulesClientCollectionUncovered)
+        try onlyError(check(matches, schema), .rulesClientCollectionUncovered)
         #expect(try check(matches + [match("users/{u}")], schema) == [])
     }
 
@@ -177,11 +181,11 @@ private func onlyError(_ errors: [DriftlessError], _ code: ErrorCode, line: Int?
     // kills: deep nesting walk bugs
     @Test func threeLevelNesting() throws {
         let schema = FirestoreSchema(collections: [
-            col("a", .client, collections: [col("b", .client, collections: [col("c", .client)])])
+            col("a", .client, collections: [col("b", .client, collections: [col("c", .client)])]),
         ])
         let all = [match("a/{x}"), match("a/{x}/b/{y}"), match("a/{x}/b/{y}/c/{z}")]
         #expect(try check(all, schema) == [])
-        let codesMissing = codes(try check(Array(all.prefix(2)), schema))
+        let codesMissing = try codes(check(Array(all.prefix(2)), schema))
         #expect(codesMissing == [.rulesClientCollectionUncovered])
     }
 

@@ -306,7 +306,7 @@ struct CheckTests {
         fs.set(Example.modelPath, suffixChange.isEmpty ? String(text.dropLast()) : text + suffixChange)
         let drift = try pipeline.check(config: config)
         #expect(drift.count == 1)
-        guard case .modified(let changed, _)? = drift.first else {
+        guard case let .modified(changed, _)? = drift.first else {
             Issue.record("expected .modified, got \(drift)")
             return
         }
@@ -388,7 +388,7 @@ struct CheckTests {
         fs.set("db/main/migrations/0003_more.sql", "CREATE TABLE tags (id INTEGER PRIMARY KEY, label TEXT NOT NULL);\n")
         let drift = try pipeline.check(config: config)
         #expect(drift.count == 1)
-        guard case .modified(let changed, let line)? = drift.first else {
+        guard case let .modified(changed, line)? = drift.first else {
             Issue.record("expected .modified, got \(drift)")
             return
         }
@@ -481,7 +481,7 @@ struct RefreshDrizzleTests {
     // kills: runner errors (executable not found) swallowed or converted to another code
     @Test func runnerErrorPropagates() throws {
         let fs = makeFS()
-        let runner = FakeProcessRunner { (_, _) throws(DriftlessError) -> ProcessOutput in
+        let runner = FakeProcessRunner { _, _ throws(DriftlessError) -> ProcessOutput in
             throw DriftlessError(code: .externalCommandUnavailable, message: "pnpm not found")
         }
         let (pipeline, config) = try Example.load(fs, runner: runner)

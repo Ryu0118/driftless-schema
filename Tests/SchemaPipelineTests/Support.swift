@@ -9,7 +9,7 @@ func path(_ raw: String) -> ProjectPath {
     do { return try ProjectPath(raw) } catch { fatalError("invalid test path \(raw)") }
 }
 
-func failure<T>(_ body: () throws(Diagnostics) -> T) -> Diagnostics? {
+func failure(_ body: () throws(Diagnostics) -> some Any) -> Diagnostics? {
     do {
         _ = try body()
         return nil
@@ -70,9 +70,17 @@ final class FakeFileSystem: FileSystem, @unchecked Sendable {
         unwritable.remove(raw)
     }
 
-    var writes: [String] { lock.lock(); defer { lock.unlock() }; return writeLog }
-    var removals: [String] { lock.lock(); defer { lock.unlock() }; return removeLog }
-    func clearLogs() { lock.lock(); defer { lock.unlock() }; writeLog = []; removeLog = [] }
+    var writes: [String] {
+        lock.lock(); defer { lock.unlock() }; return writeLog
+    }
+
+    var removals: [String] {
+        lock.lock(); defer { lock.unlock() }; return removeLog
+    }
+
+    func clearLogs() {
+        lock.lock(); defer { lock.unlock() }; writeLog = []; removeLog = []
+    }
 
     func readText(at path: ProjectPath) throws(DriftlessError) -> String {
         let k = Self.key(path)
@@ -139,7 +147,9 @@ final class FakeProcessRunner: ProcessRunning, @unchecked Sendable {
         self.handler = handler
     }
 
-    var calls: [Call] { lock.lock(); defer { lock.unlock() }; return recorded }
+    var calls: [Call] {
+        lock.lock(); defer { lock.unlock() }; return recorded
+    }
 
     func run(_ arguments: [String], workingDirectory: ProjectPath) throws(DriftlessError) -> ProcessOutput {
         lock.lock()

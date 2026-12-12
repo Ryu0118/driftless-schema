@@ -1,6 +1,6 @@
-import Testing
 import SchemaCore
 import SchemaSQLite
+import Testing
 
 @Suite("MigrationOrdering")
 struct MigrationOrderingTests {
@@ -15,7 +15,9 @@ struct MigrationOrderingTests {
     }
 
     private func errorCode(_ names: [String]) -> ErrorCode? {
-        if case .failure(let error) = order(names) { return error.code }
+        if case let .failure(error) = order(names) {
+            return error.code
+        }
         return nil
     }
 
@@ -132,8 +134,8 @@ struct MigrationOrderingTests {
 
     // kills: sorting uses UTF-16 order or case folding instead of Unicode scalar order
     @Test func ordersByUnicodeScalar() throws {
-        let fullwidthTilde = "\u{FF5E}.sql"  // U+FF5E, BMP
-        let emoji = "\u{1F600}.sql"  // U+1F600, outside the BMP: sorts before U+FF5E in UTF-16
+        let fullwidthTilde = "\u{FF5E}.sql" // U+FF5E, BMP
+        let emoji = "\u{1F600}.sql" // U+1F600, outside the BMP: sorts before U+FF5E in UTF-16
         let names = [emoji, "z.sql", "\u{E9}.sql", "Z.sql", fullwidthTilde, "B.sql", "a.sql"]
         #expect(try orderedNames(names) == ["B.sql", "Z.sql", "a.sql", "z.sql", "\u{E9}.sql", fullwidthTilde, emoji])
     }
@@ -171,10 +173,12 @@ struct MigrationPreprocessorTests {
 
     // kills: only the first marker is removed
     @Test func removesEveryMarker() {
-        let sql = (0..<5).map { "CREATE TABLE t\($0) (x INTEGER);\n\(marker)\n" }.joined()
+        let sql = (0 ..< 5).map { "CREATE TABLE t\($0) (x INTEGER);\n\(marker)\n" }.joined()
         let out = MigrationPreprocessor.preprocess(sql)
         #expect(!out.contains("statement-breakpoint"))
-        for i in 0..<5 { #expect(out.contains("CREATE TABLE t\(i) (x INTEGER);")) }
+        for i in 0 ..< 5 {
+            #expect(out.contains("CREATE TABLE t\(i) (x INTEGER);"))
+        }
     }
 
     // kills: back-to-back markers or markers with surrounding whitespace survive

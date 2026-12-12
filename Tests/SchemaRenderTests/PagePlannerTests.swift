@@ -144,7 +144,7 @@ struct PagePlannerTests {
 
     // kills: standalone boundary at max=40 / max+1 isolated nodes
     @Test func standaloneBoundaryAtMaximumPageSize() throws {
-        let names = (1...41).map { "t\(String(format: "%02d", $0))" }
+        let names = (1 ... 41).map { "t\(String(format: "%02d", $0))" }
         let site = try PagePlanner.plan(model: singleDatabaseModel(names), options: options(max: 40))
         #expect(site.pages.map(\.id) == ["sql-main-standalone", "sql-main-standalone-2"])
         #expect(page(site, "sql-main-standalone")?.graph.nodes.count == 40)
@@ -303,7 +303,7 @@ struct PagePlannerTests {
     // kills: index rows list off-by-one (8 titles, then "+N more" only when more than 8)
     @Test(arguments: [(8, 8, false), (9, 9, true), (10, 9, true)])
     func indexRowsShowAtMostEightTitles(count: Int, expectedRows: Int, hasMore: Bool) throws {
-        let names = (1...count).map { "t\($0)" }
+        let names = (1 ... count).map { "t\($0)" }
         let site = try PagePlanner.plan(model: singleDatabaseModel(names), options: options(max: 10))
         let rows = try #require(site.index.nodes.first).rows
         #expect(rows.count == expectedRows)

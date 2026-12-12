@@ -1,9 +1,11 @@
-import Testing
 import SchemaCore
+import Testing
 
-private func lines(_ l: [String]) -> String { l.joined(separator: "\n") + "\n" }
+private func lines(_ l: [String]) -> String {
+    l.joined(separator: "\n") + "\n"
+}
 
-@Suite struct CanonicalJSONTests {
+struct CanonicalJSONTests {
     // kills: top-level scalars emitted without the mandatory trailing LF
     @Test(arguments: [
         (CanonicalJSON.null, "null\n"),
@@ -67,7 +69,9 @@ private func lines(_ l: [String]) -> String { l.joined(separator: "\n") + "\n" }
         // U+FF5E < U+1F600 by scalar, but the UTF-16 surrogate D83D < FF5E.
         let keys = ["\u{1F600}", "b", "\u{FF5E}", "a", "\u{212B}", "B", "_", "1", "\u{E9}", "\u{C6}", ""]
         var dict: [String: CanonicalJSON] = [:]
-        for k in keys { dict[k] = .null }
+        for k in keys {
+            dict[k] = .null
+        }
         let expectedOrder = ["", "1", "B", "_", "a", "b", "\u{C6}", "\u{E9}", "\u{212B}", "\u{FF5E}", "\u{1F600}"]
         let expected = lines(["{"] + expectedOrder.enumerated().map { i, k in
             "  \"\(k)\": null" + (i == expectedOrder.count - 1 ? "" : ",")
@@ -76,18 +80,22 @@ private func lines(_ l: [String]) -> String { l.joined(separator: "\n") + "\n" }
     }
 
     // kills: dictionary iteration order leaking into output, non-idempotent serialization
-    @Test func deterministicRegardlessOfInsertionOrder() {
+    @Test func deterministicRegardlessOfInsertionOrder() throws {
         var forward: [String: CanonicalJSON] = [:]
         var backward: [String: CanonicalJSON] = [:]
-        let keys = (0..<60).map { "key\($0)" }
-        for k in keys { forward[k] = .string(k) }
-        for k in keys.reversed() { backward[k] = .string(k) }
+        let keys = (0 ..< 60).map { "key\($0)" }
+        for k in keys {
+            forward[k] = .string(k)
+        }
+        for k in keys.reversed() {
+            backward[k] = .string(k)
+        }
         let a = CanonicalJSON.object(forward).serialized()
         #expect(a == CanonicalJSON.object(backward).serialized())
         #expect(a == CanonicalJSON.object(forward).serialized())
         // key10 < key2 lexicographically (not numerically)
-        let i10 = a.range(of: "\"key10\"")!.lowerBound
-        let i2 = a.range(of: "\"key2\"")!.lowerBound
+        let i10 = try #require(a.range(of: "\"key10\"")?.lowerBound)
+        let i2 = try #require(a.range(of: "\"key2\"")?.lowerBound)
         #expect(i10 < i2)
     }
 

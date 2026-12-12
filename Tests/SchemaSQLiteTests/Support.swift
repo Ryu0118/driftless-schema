@@ -3,7 +3,7 @@ import SchemaCore
 import SchemaSQLite
 
 /// Runs `body` and returns the typed error it throws, or `nil` when it succeeds.
-func thrownError<T>(_ body: () throws(DriftlessError) -> T) -> DriftlessError? {
+func thrownError(_ body: () throws(DriftlessError) -> some Any) -> DriftlessError? {
     do throws(DriftlessError) {
         _ = try body()
         return nil
@@ -15,7 +15,7 @@ func thrownError<T>(_ body: () throws(DriftlessError) -> T) -> DriftlessError? {
 /// Runs `body`, returning either the value or the typed error.
 func capture<T>(_ body: () throws(DriftlessError) -> T) -> Result<T, DriftlessError> {
     do throws(DriftlessError) {
-        return .success(try body())
+        return try .success(body())
     } catch {
         return .failure(error)
     }
@@ -85,8 +85,8 @@ final class FakeRunner: ProcessRunning, @unchecked Sendable {
         recorded.append((arguments, workingDirectory))
         lock.unlock()
         switch result {
-        case .success(let output): return output
-        case .failure(let error): throw error
+        case let .success(output): return output
+        case let .failure(error): throw error
         }
     }
 }

@@ -2,7 +2,7 @@ import Foundation
 import SchemaCore
 
 /// Runs a typed-throwing body and returns the thrown `DriftlessError`, or nil on success.
-func failure<T>(_ body: () throws(DriftlessError) -> T) -> DriftlessError? {
+func failure(_ body: () throws(DriftlessError) -> some Any) -> DriftlessError? {
     do {
         _ = try body()
         return nil
@@ -55,7 +55,9 @@ final class FakeFileSystem: FileSystem, @unchecked Sendable {
         self.emptyDirectories = Set(emptyDirectories.map { path($0) })
     }
 
-    var writeOperations: Int { lock.lock(); defer { lock.unlock() }; return writes }
+    var writeOperations: Int {
+        lock.lock(); defer { lock.unlock() }; return writes
+    }
 
     func readText(at path: ProjectPath) throws(DriftlessError) -> String {
         lock.lock(); defer { lock.unlock() }
@@ -77,10 +79,14 @@ final class FakeFileSystem: FileSystem, @unchecked Sendable {
             let c = key.components
             if c.count > n, Array(c.prefix(n)) == directory.components {
                 exists = true
-                if c.count == n + 1, !c[n].hasPrefix(".") { names.append(c[n]) }
+                if c.count == n + 1, !c[n].hasPrefix(".") {
+                    names.append(c[n])
+                }
             }
         }
-        if !exists { throw DriftlessError(code: .fileReadFailed, message: "no such directory") }
+        if !exists {
+            throw DriftlessError(code: .fileReadFailed, message: "no such directory")
+        }
         return names.sorted(by: scalarLess)
     }
 
@@ -201,7 +207,7 @@ func specExampleModel(reversed: Bool) -> SchemaModel {
         ru.fields.reverse()
         ru.collections = [rb]
         return SchemaModel(
-            databases: [SQLDatabase(name: "main", tables: [users, posts, comments].map { $0 })],
+            databases: [SQLDatabase(name: "main", tables: [users, posts, comments].map(\.self))],
             firestore: FirestoreSchema(collections: [ru, auditLogs]),
             relations: relations.reversed()
         )

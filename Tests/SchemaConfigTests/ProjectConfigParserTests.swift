@@ -42,16 +42,24 @@ private let specExample = [
 /// A config with a `main` database and a firestore section, so `include` scopes are valid.
 private func withOutputs(model: String? = nil, swift: [String] = [], ts: [String] = [], diagramDir: String? = nil) -> [String] {
     var lines = ["version: 1", "firestore:", "  schema: f.yml", "outputs:"]
-    if let model { lines.append("  model: \(model)") }
+    if let model {
+        lines.append("  model: \(model)")
+    }
     if !swift.isEmpty {
         lines.append("  swift:")
-        for p in swift { lines += ["    - path: \(p)", "      include: [firestore]"] }
+        for p in swift {
+            lines += ["    - path: \(p)", "      include: [firestore]"]
+        }
     }
     if !ts.isEmpty {
         lines.append("  typescript:")
-        for p in ts { lines += ["    - path: \(p)", "      include: [firestore]"] }
+        for p in ts {
+            lines += ["    - path: \(p)", "      include: [firestore]"]
+        }
     }
-    if let diagramDir { lines += ["  diagrams:", "    directory: \(diagramDir)"] }
+    if let diagramDir {
+        lines += ["  diagrams:", "    directory: \(diagramDir)"]
+    }
     return lines
 }
 
@@ -432,7 +440,7 @@ struct ProjectConfigParserTests {
             "      refreshCommand: [pnpm, \"--out=a b\", \"\", --sql]",
             "outputs:", "  model: m.json",
         ])
-        guard case .drizzleExport(_, let command, _) = config.databases.first?.source else {
+        guard case let .drizzleExport(_, command, _) = config.databases.first?.source else {
             Issue.record("expected drizzle source")
             return
         }

@@ -53,7 +53,7 @@ struct LayeredLayoutTests {
     // kills: height formula (header + rows * rowHeight + padding)
     @Test(arguments: [(0, 32), (1, 50), (3, 86)])
     func boxHeightIsHeaderPlusRowsPlusPadding(rowCount: Int, expected: Int) {
-        let rows = (0..<rowCount).map { pkRow("c\($0) INTEGER") }
+        let rows = (0 ..< rowCount).map { pkRow("c\($0) INTEGER") }
         #expect(singleNodeLayout(rows: rows).height == expected)
     }
 
@@ -71,11 +71,11 @@ struct LayeredLayoutTests {
     // MARK: Coordinates and layering
 
     // kills: referenced entity not on the left; wrong x offset (margin + maxWidth + gap); canvas extent
-    @Test func referencedNodeSitsLeftOfReferencingNode() {
+    @Test func referencedNodeSitsLeftOfReferencingNode() throws {
         let target = node("b", rows: [pkRow()])
         let source = node("a", rows: [pkRow(), refRow("b_id INTEGER")])
         let layout = LayeredLayout.layout(graph([source, target], [edge("a", "b")]))
-        let b = placement(layout, "b")!, a = placement(layout, "a")!
+        let b = try #require(placement(layout, "b")), a = try #require(placement(layout, "a"))
         #expect(b.layer == 0 && a.layer == 1)
         #expect(b.origin == DiagramPoint(x: 16, y: 16))
         #expect(a.origin == DiagramPoint(x: 16 + 120 + 64, y: 16))
@@ -84,11 +84,11 @@ struct LayeredLayoutTests {
     }
 
     // kills: wrong anchor rows for edge endpoints (left of referencing row center, right of first PK row center)
-    @Test func edgeRunsFromReferencingRowToPrimaryKeyRow() {
+    @Test func edgeRunsFromReferencingRowToPrimaryKeyRow() throws {
         let target = node("b", rows: [pkRow()])
         let source = node("a", rows: [pkRow(), refRow("b_id INTEGER")])
         let layout = LayeredLayout.layout(graph([source, target], [edge("a", "b")]))
-        let b = placement(layout, "b")!, a = placement(layout, "a")!
+        let b = try #require(placement(layout, "b")), a = try #require(placement(layout, "a"))
         let points = layout.edges[0].points
         #expect(points.count == 2)
         #expect(points.first == DiagramPoint(x: a.origin.x, y: a.origin.y + 24 + 18 + 9))
@@ -96,15 +96,15 @@ struct LayeredLayoutTests {
     }
 
     // kills: header-center fallback missing when no marked rows exist
-    @Test func edgeEndpointsFallBackToHeaderCenter() {
+    @Test func edgeEndpointsFallBackToHeaderCenter() throws {
         let layout = LayeredLayout.layout(graph([node("a"), node("b")], [edge("a", "b")]))
-        let b = placement(layout, "b")!, a = placement(layout, "a")!
+        let b = try #require(placement(layout, "b")), a = try #require(placement(layout, "a"))
         #expect(layout.edges[0].points.first == DiagramPoint(x: a.origin.x, y: a.origin.y + 12))
         #expect(layout.edges[0].points.last == DiagramPoint(x: b.origin.x + b.width, y: b.origin.y + 12))
     }
 
     // kills: shortest-path layering instead of longest path; long edges lacking virtual-node waypoints
-    @Test func longestPathLayeringAndVirtualNodeWaypoints() {
+    @Test func longestPathLayeringAndVirtualNodeWaypoints() throws {
         let nodes = [node("x"), node("y"), node("z")]
         let edges = [edge("x", "y"), edge("x", "z"), edge("z", "y")]
         let layout = LayeredLayout.layout(graph(nodes, edges))
@@ -112,10 +112,10 @@ struct LayeredLayoutTests {
         #expect(placement(layout, "z")?.layer == 1)
         #expect(placement(layout, "x")?.layer == 2)
         #expect(placement(layout, "x")?.origin.x == 16 + 120 + 64 + 120 + 64)
-        let long = layout.edges.first { $0.edge.to == "sql:main.y" && $0.edge.from == "sql:main.x" }!
+        let long = try #require(layout.edges.first { $0.edge.to == "sql:main.y" && $0.edge.from == "sql:main.x" })
         #expect(long.points.count >= 3)
-        #expect(long.points.first?.x == placement(layout, "x")!.origin.x)
-        let y = placement(layout, "y")!
+        #expect(try long.points.first?.x == #require(placement(layout, "x")?.origin.x))
+        let y = try #require(placement(layout, "y"))
         #expect(long.points.last?.x == y.origin.x + y.width)
     }
 
@@ -128,9 +128,9 @@ struct LayeredLayoutTests {
     }
 
     // kills: self-loop counted in layering (pushing the node to layer 1) or missing 3-segment loop
-    @Test func selfLoopIsIgnoredForLayeringAndDrawnOnRightEdge() {
+    @Test func selfLoopIsIgnoredForLayeringAndDrawnOnRightEdge() throws {
         let layout = LayeredLayout.layout(graph([node("a")], [edge("a", "a")]))
-        let a = placement(layout, "a")!
+        let a = try #require(placement(layout, "a"))
         #expect(a.layer == 0)
         let points = layout.edges[0].points
         #expect(points.count == 4)
@@ -150,7 +150,7 @@ struct LayeredLayoutTests {
     // kills: layer width taken from the first node instead of the widest; gap applied wrongly
     @Test func layerWidthIsTheWidestBox() {
         let wide = node("w", rows: [pkRow(String(repeating: "x", count: 30))]) // 232
-        let narrow = node("n", rows: [pkRow()])                                // 120
+        let narrow = node("n", rows: [pkRow()]) // 120
         let user = node("u", rows: [refRow("w_id INTEGER")])
         let layout = LayeredLayout.layout(graph([wide, narrow, user], [edge("u", "w")]))
         #expect(placement(layout, "u")?.origin.x == 16 + 232 + 64)
@@ -159,14 +159,14 @@ struct LayeredLayoutTests {
     // MARK: Crossing minimisation
 
     // kills: skipping barycenter sweeps (initial id order has a crossing); wrong sweep direction
-    @Test func barycenterSweepRemovesAvoidableCrossing() {
+    @Test func barycenterSweepRemovesAvoidableCrossing() throws {
         let nodes = [node("p", rows: [pkRow()]), node("q", rows: [pkRow()]), node("x", rows: [refRow("q_id INTEGER")]), node("y", rows: [refRow("p_id INTEGER")])]
         let layout = LayeredLayout.layout(graph(nodes, [edge("x", "q"), edge("y", "p")]))
         #expect(placement(layout, "p")?.order == 0)
         #expect(placement(layout, "q")?.order == 1)
         #expect(placement(layout, "y")?.order == 0)
         #expect(placement(layout, "x")?.order == 1)
-        #expect(placement(layout, "y")!.origin.y < placement(layout, "x")!.origin.y)
+        #expect(try #require(placement(layout, "y")?.origin.y) < #require(placement(layout, "x")?.origin.y))
     }
 
     // kills: sweep budget changed
@@ -177,10 +177,10 @@ struct LayeredLayoutTests {
     // MARK: Invariants
 
     private func busyGraph() -> DiagramGraph {
-        let names = (1...12).map { "n\(String(format: "%02d", $0))" }
+        let names = (1 ... 12).map { "n\(String(format: "%02d", $0))" }
         let nodes = names.map { node($0, rows: [pkRow(), refRow("r_id INTEGER")]) }
         var edges: [DiagramEdge] = []
-        for index in 1..<names.count where index % 3 != 0 {
+        for index in 1 ..< names.count where index % 3 != 0 {
             edges.append(edge(names[index], names[index / 2]))
         }
         edges.append(edge("n12", "n01"))

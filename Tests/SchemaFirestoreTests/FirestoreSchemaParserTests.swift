@@ -1,38 +1,37 @@
 import Foundation
 import SchemaCore
+@testable import SchemaFirestore
 import Testing
 
-@testable import SchemaFirestore
-
 private let specYAML = """
-    version: 1
+version: 1
+collections:
+  users:
+    description: One document per account.
+    access: client
+    docId:
+      name: userId
+      description: Authentication uid; equals main.users.id.
+    mirrors: main.users
+    fields:
+      displayName: { type: string, required: true }
+      settings:
+        type: map
+        fields:
+          theme: { type: string }
     collections:
-      users:
-        description: One document per account.
+      bookmarks:
         access: client
-        docId:
-          name: userId
-          description: Authentication uid; equals main.users.id.
-        mirrors: main.users
+        docId: { name: bookmarkId }
         fields:
-          displayName: { type: string, required: true }
-          settings:
-            type: map
-            fields:
-              theme: { type: string }
-        collections:
-          bookmarks:
-            access: client
-            docId: { name: bookmarkId }
-            fields:
-              postId: { type: integer, required: true, references: main.posts.id }
-              createdAt: { type: timestamp, required: true }
-      auditLogs:
-        access: server
-        docId: { name: logId, description: Random id. }
-        fields:
-          actorId: { type: string, references: "firestore:users" }
-    """
+          postId: { type: integer, required: true, references: main.posts.id }
+          createdAt: { type: timestamp, required: true }
+  auditLogs:
+    access: server
+    docId: { name: logId, description: Random id. }
+    fields:
+      actorId: { type: string, references: "firestore:users" }
+"""
 
 private func single(_ yaml: String, expect code: ErrorCode) throws {
     let errors = try parseErrors(yaml)
@@ -48,7 +47,7 @@ private func minimalField(_ fieldKey: String) -> String {
     "version: 1\ncollections:\n  c:\n    access: client\n    docId: { name: id }\n    fields:\n      \(fieldKey): { type: string }\n"
 }
 
-@Suite struct FirestoreSchemaParserTests {
+struct FirestoreSchemaParserTests {
     // kills: supportedVersions accepting extra versions
     @Test func supportedVersionsIsExactlyOne() {
         #expect(FirestoreSchemaParser.supportedVersions == [1])
@@ -64,17 +63,21 @@ private func minimalField(_ fieldKey: String) -> String {
                 fields: [
                     FirestoreField(
                         name: "actorId", type: .string,
-                        references: .collection(CollectionPath(segments: ["users"])))
-                ]),
+                        references: .collection(CollectionPath(segments: ["users"]))
+                    ),
+                ]
+            ),
             FirestoreCollection(
                 name: "users", description: "One document per account.", access: .client,
                 documentID: FirestoreDocumentID(
-                    name: "userId", description: "Authentication uid; equals main.users.id."),
+                    name: "userId", description: "Authentication uid; equals main.users.id."
+                ),
                 fields: [
                     FirestoreField(name: "displayName", type: .string, required: true),
                     FirestoreField(
                         name: "settings", type: .map,
-                        fields: [FirestoreField(name: "theme", type: .string)]),
+                        fields: [FirestoreField(name: "theme", type: .string)]
+                    ),
                 ],
                 mirrors: SQLTableReference(database: "main", table: "users"),
                 collections: [
@@ -86,9 +89,13 @@ private func minimalField(_ fieldKey: String) -> String {
                             FirestoreField(
                                 name: "postId", type: .integer, required: true,
                                 references: .sqlColumn(
-                                    SQLColumnReference(database: "main", table: "posts", column: "id"))),
-                        ])
-                ]),
+                                    SQLColumnReference(database: "main", table: "posts", column: "id")
+                                )
+                            ),
+                        ]
+                    ),
+                ]
+            ),
         ])
         #expect(parsed == expected)
     }
@@ -101,39 +108,39 @@ private func minimalField(_ fieldKey: String) -> String {
     // kills: output order following YAML declaration order instead of sorted by name
     @Test func declarationOrderDoesNotChangeResult() throws {
         let reversed = """
-            version: 1
+        version: 1
+        collections:
+          z:
+            access: client
+            docId: { name: zId }
+            fields:
+              b: { type: string }
+              a: { type: string }
             collections:
-              z:
-                access: client
-                docId: { name: zId }
-                fields:
-                  b: { type: string }
-                  a: { type: string }
-                collections:
-                  y: { access: client, docId: { name: yId } }
-                  x: { access: client, docId: { name: xId } }
-              a:
-                access: client
-                docId: { name: aId }
-            """
+              y: { access: client, docId: { name: yId } }
+              x: { access: client, docId: { name: xId } }
+          a:
+            access: client
+            docId: { name: aId }
+        """
         let forward = """
-            version: 1
+        version: 1
+        collections:
+          a:
+            access: client
+            docId: { name: aId }
+          z:
+            access: client
+            docId: { name: zId }
+            fields:
+              a: { type: string }
+              b: { type: string }
             collections:
-              a:
-                access: client
-                docId: { name: aId }
-              z:
-                access: client
-                docId: { name: zId }
-                fields:
-                  a: { type: string }
-                  b: { type: string }
-                collections:
-                  x: { access: client, docId: { name: xId } }
-                  y: { access: client, docId: { name: yId } }
-            """
+              x: { access: client, docId: { name: xId } }
+              y: { access: client, docId: { name: yId } }
+        """
         let parsed = try parseSchema(reversed)
-        #expect(parsed == (try parseSchema(forward)))
+        #expect(try parsed == parseSchema(forward))
         #expect(parsed.collections.map(\.name) == ["a", "z"])
         #expect(parsed.collections[1].fields.map(\.name) == ["a", "b"])
         #expect(parsed.collections[1].collections.map(\.name) == ["x", "y"])
@@ -142,15 +149,15 @@ private func minimalField(_ fieldKey: String) -> String {
     // kills: sorting by locale/canonical equivalence or case-insensitively instead of unicode scalars
     @Test func sortingUsesScalarOrderUppercaseBeforeLowercase() throws {
         let yaml = """
-            version: 1
-            collections:
-              b: { access: client, docId: { name: id } }
-              B: { access: client, docId: { name: id } }
-              a: { access: client, docId: { name: id } }
-              _x: { access: client, docId: { name: id } }
-            """
+        version: 1
+        collections:
+          b: { access: client, docId: { name: id } }
+          B: { access: client, docId: { name: id } }
+          a: { access: client, docId: { name: id } }
+          _x: { access: client, docId: { name: id } }
+        """
         // `_x` is not a valid collection name (must start with a letter).
-        #expect(codes(try parseErrors(yaml)).contains(.firestoreInvalidName))
+        #expect(try codes(parseErrors(yaml)).contains(.firestoreInvalidName))
         let ok = yaml.replacingOccurrences(of: "  _x: { access: client, docId: { name: id } }", with: "")
         #expect(try parseSchema(ok).collections.map(\.name) == ["B", "a", "b"])
     }
@@ -158,7 +165,8 @@ private func minimalField(_ fieldKey: String) -> String {
     // kills: wrong defaults (required default true, description non-nil, type forced)
     @Test func defaultsForOptionalKeys() throws {
         let schema = try parseSchema(
-            "version: 1\ncollections:\n  c:\n    access: server\n    docId: { name: id }\n    fields:\n      f: {}\n")
+            "version: 1\ncollections:\n  c:\n    access: server\n    docId: { name: id }\n    fields:\n      f: {}\n"
+        )
         let c = try #require(schema.collections.first)
         #expect(c.description == nil)
         #expect(c.mirrors == nil)
@@ -230,13 +238,13 @@ private func minimalField(_ fieldKey: String) -> String {
     // kills: missing access / docId not reported; reporting only the first
     @Test func missingAccessAndDocIdBothReported() throws {
         let yaml = """
-            version: 1
-            collections:
-              a:
-                docId: { name: id }
-              b:
-                access: client
-            """
+        version: 1
+        collections:
+          a:
+            docId: { name: id }
+          b:
+            access: client
+        """
         let errors = try parseErrors(yaml)
         #expect(errors.filter { $0.code == .firestoreMissingKey }.count == 2)
         #expect(errors.allSatisfy { $0.location?.file == schemaFile })
@@ -246,26 +254,27 @@ private func minimalField(_ fieldKey: String) -> String {
     @Test func missingDocIdNameIsRejected() throws {
         try single(
             "version: 1\ncollections:\n  c:\n    access: client\n    docId: { description: x }\n",
-            expect: .firestoreMissingKey)
+            expect: .firestoreMissingKey
+        )
     }
 
     // kills: structural errors reported one at a time; diagnostics unsorted
     @Test func allStructuralErrorsReportedTogetherAndSorted() throws {
         let yaml = """
-            version: 1
-            bogus: 1
-            collections:
-              a:
-                docId: { name: id }
-              "9b":
-                access: client
-                docId: { name: id }
-              c:
-                access: client
-                docId: { name: id }
-                fields:
-                  f: { type: nonsense }
-            """
+        version: 1
+        bogus: 1
+        collections:
+          a:
+            docId: { name: id }
+          "9b":
+            access: client
+            docId: { name: id }
+          c:
+            access: client
+            docId: { name: id }
+            fields:
+              f: { type: nonsense }
+        """
         let errors = try parseErrors(yaml)
         let found = Set(codes(errors))
         #expect(found.isSuperset(of: [.firestoreUnknownKey, .firestoreMissingKey, .firestoreInvalidName, .firestoreInvalidFieldType]))
@@ -317,41 +326,41 @@ private func minimalField(_ fieldKey: String) -> String {
     // kills: duplicate YAML keys silently merged (last wins)
     @Test func duplicateCollectionKeysAreRejected() throws {
         let yaml = """
-            version: 1
-            collections:
-              c:
-                access: client
-                docId: { name: id }
-              c:
-                access: server
-                docId: { name: id }
-            """
+        version: 1
+        collections:
+          c:
+            access: client
+            docId: { name: id }
+          c:
+            access: server
+            docId: { name: id }
+        """
         try single(yaml, expect: .firestoreDuplicateName)
     }
 
     // kills: duplicate field keys silently merged
     @Test func duplicateFieldKeysAreRejected() throws {
         let yaml = """
-            version: 1
-            collections:
-              c:
-                access: client
-                docId: { name: id }
-                fields:
-                  f: { type: string }
-                  f: { type: integer }
-            """
+        version: 1
+        collections:
+          c:
+            access: client
+            docId: { name: id }
+            fields:
+              f: { type: string }
+              f: { type: integer }
+        """
         try single(yaml, expect: .firestoreDuplicateName)
     }
 
     // kills: duplicate-key detection fooled by case (names are case-sensitive: both valid)
     @Test func keysDifferingByCaseAreNotDuplicates() throws {
         let yaml = """
-            version: 1
-            collections:
-              c: { access: client, docId: { name: id } }
-              C: { access: client, docId: { name: id } }
-            """
+        version: 1
+        collections:
+          c: { access: client, docId: { name: id } }
+          C: { access: client, docId: { name: id } }
+        """
         #expect(try parseSchema(yaml).collections.map(\.name) == ["C", "c"])
     }
 
@@ -389,22 +398,22 @@ private func minimalField(_ fieldKey: String) -> String {
     // kills: nested map fields dropped or not sorted at the second level
     @Test func nestedMapFieldsAreSortedAtEachLevel() throws {
         let yaml = """
-            version: 1
-            collections:
-              c:
-                access: client
-                docId: { name: id }
+        version: 1
+        collections:
+          c:
+            access: client
+            docId: { name: id }
+            fields:
+              outer:
+                type: map
                 fields:
-                  outer:
+                  z: { type: string }
+                  inner:
                     type: map
                     fields:
-                      z: { type: string }
-                      inner:
-                        type: map
-                        fields:
-                          y: { type: string }
-                          b: { type: string }
-            """
+                      y: { type: string }
+                      b: { type: string }
+        """
         let outer = try #require(try parseSchema(yaml).collections.first?.fields.first)
         #expect(outer.fields.map(\.name) == ["inner", "z"])
         #expect(outer.fields[0].fields.map(\.name) == ["b", "y"])
@@ -413,51 +422,51 @@ private func minimalField(_ fieldKey: String) -> String {
     // kills: doc-id name collision with the parent not detected
     @Test func docIdNameRepeatedFromParentIsRejected() throws {
         let yaml = """
-            version: 1
+        version: 1
+        collections:
+          users:
+            access: client
+            docId: { name: id }
             collections:
-              users:
-                access: client
-                docId: { name: id }
-                collections:
-                  bookmarks: { access: client, docId: { name: id } }
-            """
-        #expect(!(try parseErrors(yaml)).isEmpty)
+              bookmarks: { access: client, docId: { name: id } }
+        """
+        #expect(try !parseErrors(yaml).isEmpty)
     }
 
     // kills: collision check limited to the direct parent
     @Test func docIdNameRepeatedFromGrandparentIsRejected() throws {
         let yaml = """
-            version: 1
+        version: 1
+        collections:
+          a:
+            access: client
+            docId: { name: aId }
             collections:
-              a:
+              b:
                 access: client
-                docId: { name: aId }
+                docId: { name: bId }
                 collections:
-                  b:
-                    access: client
-                    docId: { name: bId }
-                    collections:
-                      c: { access: client, docId: { name: aId } }
-            """
-        #expect(!(try parseErrors(yaml)).isEmpty)
+                  c: { access: client, docId: { name: aId } }
+        """
+        #expect(try !parseErrors(yaml).isEmpty)
     }
 
     // kills: collision check applied to siblings / unrelated branches (must be allowed)
     @Test func sameDocIdNameInSiblingBranchesIsAllowed() throws {
         let yaml = """
-            version: 1
+        version: 1
+        collections:
+          a:
+            access: client
+            docId: { name: aId }
             collections:
-              a:
-                access: client
-                docId: { name: aId }
-                collections:
-                  items: { access: client, docId: { name: itemId } }
-              b:
-                access: client
-                docId: { name: aId }
-                collections:
-                  items: { access: client, docId: { name: itemId } }
-            """
+              items: { access: client, docId: { name: itemId } }
+          b:
+            access: client
+            docId: { name: aId }
+            collections:
+              items: { access: client, docId: { name: itemId } }
+        """
         let schema = try parseSchema(yaml)
         #expect(schema.collections.count == 2)
         #expect(schema.collections.allSatisfy { $0.collections.map(\.name) == ["items"] })
@@ -466,52 +475,53 @@ private func minimalField(_ fieldKey: String) -> String {
     // kills: subcollection names deduplicated globally instead of per parent
     @Test func sameSubcollectionNameUnderDifferentParentsIsAllowed() throws {
         let yaml = """
-            version: 1
+        version: 1
+        collections:
+          users:
+            access: client
+            docId: { name: userId }
             collections:
-              users:
-                access: client
-                docId: { name: userId }
-                collections:
-                  bookmarks: { access: client, docId: { name: bookmarkId } }
-              groups:
-                access: client
-                docId: { name: groupId }
-                collections:
-                  bookmarks: { access: client, docId: { name: bookmarkId2 } }
-            """
-        let located = try parseSchema(yaml).allCollections().map { $0.path.description }
+              bookmarks: { access: client, docId: { name: bookmarkId } }
+          groups:
+            access: client
+            docId: { name: groupId }
+            collections:
+              bookmarks: { access: client, docId: { name: bookmarkId2 } }
+        """
+        let located = try parseSchema(yaml).allCollections().map(\.path.description)
         #expect(located == ["groups", "groups/bookmarks", "users", "users/bookmarks"])
     }
 
     // kills: block scalars mangled; text containing `*/` or backticks altered
     @Test func multilineDescriptionIsPreservedVerbatim() throws {
         let yaml = """
-            version: 1
-            collections:
-              c:
-                description: |-
-                  Line one.
-                  Has */ and `ticks` and "quotes".
-                access: client
-                docId: { name: id }
-            """
+        version: 1
+        collections:
+          c:
+            description: |-
+              Line one.
+              Has */ and `ticks` and "quotes".
+            access: client
+            docId: { name: id }
+        """
         #expect(
             try parseSchema(yaml).collections.first?.description
-                == "Line one.\nHas */ and `ticks` and \"quotes\".")
+                == "Line one.\nHas */ and `ticks` and \"quotes\"."
+        )
     }
 
     // kills: references target kinds swapped; firestore: prefix not stripped
     @Test func referencesParseToTypedTargets() throws {
         let yaml = """
-            version: 1
-            collections:
-              c:
-                access: client
-                docId: { name: id }
-                fields:
-                  a: { type: string, references: "firestore:users/bookmarks" }
-                  b: { type: integer, references: main.posts.id }
-            """
+        version: 1
+        collections:
+          c:
+            access: client
+            docId: { name: id }
+            fields:
+              a: { type: string, references: "firestore:users/bookmarks" }
+              b: { type: integer, references: main.posts.id }
+        """
         let fields = try #require(try parseSchema(yaml).collections.first?.fields)
         #expect(fields[0].references == .collection(CollectionPath(segments: ["users", "bookmarks"])))
         #expect(fields[1].references == .sqlColumn(SQLColumnReference(database: "main", table: "posts", column: "id")))
