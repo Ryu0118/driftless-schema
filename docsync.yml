@@ -4,7 +4,7 @@ rules:
   - SPEC.md
   doc: README.md
   message: The specification changed - verify the README still describes it accurately.
-  checksum: 158691cddbe37e50a4959d4aa2a48be3536df386ac1ad1654e4fa4b609cce962
+  checksum: 555c5de70b54c11d60831f9377fcf86da4f6c995af35f71064d09e62882c6a84
 excludes:
 - '**/.build/**'
 - .git/**
