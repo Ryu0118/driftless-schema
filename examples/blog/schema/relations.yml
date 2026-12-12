@@ -1,0 +1,11 @@
+# Implicit relations: columns that point at something without a FOREIGN KEY.
+# driftless never infers these from column names; each one is declared here and
+# validated against the derived schema on every run.
+version: 1
+relations:
+  - from: main.comments.user_id
+    to: main.users.id
+    note: Comment author (no FOREIGN KEY so comments survive account deletion)
+  - from: main.posts.id
+    to: "firestore:posts"
+    note: Each post has a Firestore document with live counters
