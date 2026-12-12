@@ -4,8 +4,10 @@ public import SchemaCore
 public struct MigrationFile: Sendable, Hashable {
     /// File name such as `0001_create_users.sql`.
     public var name: String
+    /// The file's text, exactly as read.
     public var contents: String
 
+    /// Creates a migration file from its name and contents.
     public init(name: String, contents: String) {
         self.name = name
         self.contents = contents
@@ -14,39 +16,17 @@ public struct MigrationFile: Sendable, Hashable {
 
 /// The ordered input for one logical database.
 public struct MigrationSet: Sendable, Hashable {
+    /// Logical database name from `driftless.yml`.
     public var database: String
     /// In application order (see `MigrationOrdering.order`).
     public var files: [MigrationFile]
     /// Where the files came from, for diagnostics (e.g. the migrations directory).
     public var origin: ProjectPath?
 
+    /// Creates a migration set whose `files` are already in application order.
     public init(database: String, files: [MigrationFile], origin: ProjectPath? = nil) {
         self.database = database
         self.files = files
         self.origin = origin
-    }
-}
-
-public enum MigrationOrdering {
-    /// Selects files ending in `.sql` (case-sensitive) and orders them by Unicode scalar
-    /// order of the name.
-    ///
-    /// A "numeric prefix" is the maximal leading run of ASCII digits. Throws:
-    /// - `.migrationDirectoryEmpty` if no `.sql` file remains;
-    /// - `.migrationDuplicatePrefix` if two files have numerically equal prefixes (`001_a`, `1_b`);
-    /// - `.migrationOrderAmbiguous` if byte order and numeric-prefix order disagree
-    ///   (`9_a.sql`, `10_b.sql`). Files without a numeric prefix are ambiguous when mixed with
-    ///   prefixed files.
-    public static func order(_ files: [MigrationFile], database: String, origin: ProjectPath?) throws(DriftlessError) -> MigrationSet {
-        fatalError("unimplemented")
-    }
-}
-
-public enum MigrationPreprocessor {
-    /// Removes Drizzle `--> statement-breakpoint` markers (the marker and the rest of its line;
-    /// it is an SQL comment, so removal does not change semantics) and a leading UTF-8 BOM.
-    /// Leaves all other text, including CRLF line endings, untouched.
-    public static func preprocess(_ sql: String) -> String {
-        fatalError("unimplemented")
     }
 }
