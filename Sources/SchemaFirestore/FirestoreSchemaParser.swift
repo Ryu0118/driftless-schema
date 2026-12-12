@@ -1,7 +1,7 @@
 public import SchemaCore
 internal import Yams
 
-/// Parses `firestore-schema.yml` (format version 1; see SPEC.md "Firestore schema file").
+/// Parses `firestore-schema.yml` (format version 1).
 public enum FirestoreSchemaParser {
     /// Supported `version:` values.
     public static let supportedVersions: Set<Int> = [1]

@@ -10,7 +10,7 @@ struct YAMLErrorCodes {
         invalidValue: .configInvalidValue
     )
 
-    /// `relations.yml`: SPEC section 8 defines a single structural code for this file.
+    /// `relations.yml`: a single structural code exists for this file.
     static let relations = YAMLErrorCodes(
         invalidYAML: .relationsInvalidYAML,
         unknownKey: .relationsInvalidYAML,

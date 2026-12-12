@@ -1,6 +1,6 @@
 public import SchemaCore
 
-/// Selects and orders migration files (SPEC section 4.1, steps 1 and 2).
+/// Selects and orders migration files.
 public enum MigrationOrdering {
     /// Selects files ending in `.sql` (case-sensitive) and orders them by Unicode scalar
     /// order of the name.

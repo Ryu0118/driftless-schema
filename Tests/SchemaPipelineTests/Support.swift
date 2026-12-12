@@ -161,7 +161,7 @@ final class FakeProcessRunner: ProcessRunning, @unchecked Sendable {
     }
 }
 
-// MARK: - Worked example project (SPEC section 5)
+// MARK: - Worked example project
 
 enum Example {
     static let init0001 = """

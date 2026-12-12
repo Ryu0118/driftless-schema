@@ -8,7 +8,7 @@ private enum Fixtures {
 }
 
 struct ErrorsTests {
-    // kills: renamed / missing / extra error codes (the codes are a stable contract, SPEC section 8)
+    // kills: renamed / missing / extra error codes (the codes are a stable contract)
     @Test func errorCodeContract() {
         let expected: Set = [
             "path-outside-project", "file-read-failed", "file-write-failed",

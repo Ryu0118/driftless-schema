@@ -53,7 +53,7 @@ public struct RulesCheckOptions: Sendable, Hashable, Codable {
     }
 }
 
-/// Checks a parsed rules file against the schema tree. See SPEC.md "Rules consistency".
+/// Checks a parsed rules file against the schema tree.
 public enum RulesConsistencyChecker {
     /// Returns all violations, sorted (empty when consistent):
     /// - `.rulesUnknownPath`: a `match` path does not denote a schema path;

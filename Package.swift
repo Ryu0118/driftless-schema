@@ -2,9 +2,9 @@
 //
 // driftless: derive a canonical model, typed accessors, and ER diagrams from
 // schema definitions (SQLite / Cloudflare D1 migrations, Drizzle exports,
-// Firestore schema YAML). See SPEC.md.
+// Firestore schema YAML).
 //
-// Dependency policy (see docs/DECISIONS.md):
+// Dependency policy:
 // - swift-argument-parser: CLI parsing for the thin `driftless` executable only.
 // - Yams: YAML decoding for driftless.yml, relations.yml and firestore-schema.yml.
 // - SQLite: the system library (`SQLite3` module on Apple platforms, `CSQLite`

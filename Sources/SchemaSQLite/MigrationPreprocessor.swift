@@ -1,4 +1,4 @@
-/// Normalizes migration text before it is applied (SPEC section 4.1, step 3).
+/// Normalizes migration text before it is applied.
 public enum MigrationPreprocessor {
     /// The Drizzle statement separator, an SQL line comment.
     private static let marker = Array("--> statement-breakpoint".unicodeScalars)

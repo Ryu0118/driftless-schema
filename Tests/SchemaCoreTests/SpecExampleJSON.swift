@@ -1,5 +1,5 @@
 enum SpecExample {
-    /// Verbatim from SPEC.md section 5 (worked example), including the trailing newline.
+    /// Expected bytes for the worked example, including the trailing newline.
     static let modelJSON = """
     {
       "databases": [

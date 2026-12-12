@@ -30,7 +30,7 @@ private enum Fixtures {
     }
 }
 
-@Suite("Worked example output (SPEC 12.2 / 12.3)")
+@Suite("Worked example output in Swift and TypeScript")
 struct WorkedExampleTests {
     // kills: any deviation from the specified Swift bytes (order, indentation, doc comments, path builders)
     @Test func swiftMatchesSpecBytes() throws {
@@ -93,7 +93,7 @@ struct WorkedExampleTests {
         #expect(with == without)
     }
 
-    // kills: LF/trailing-newline/trailing-whitespace/tab/CR violations (SPEC 6.5)
+    // kills: LF/trailing-newline/trailing-whitespace/tab/CR violations
     @Test(arguments: Lang.allCases)
     func textFormat(_ lang: Lang) throws {
         let text = try TestSupport.emitText(lang, TestSupport.exampleModel())
@@ -176,7 +176,7 @@ struct ScopeTests {
 
 @Suite("Deterministic ordering of emitted collections and members")
 struct OrderingTests {
-    // kills: locale-aware or case-insensitive ordering instead of Unicode scalar order (SPEC 6.2)
+    // kills: locale-aware or case-insensitive ordering instead of Unicode scalar order
     @Test(arguments: Lang.allCases)
     func collectionsAndTablesSortByScalar(_ lang: Lang) throws {
         let model = TestSupport.makeModel(
@@ -573,7 +573,7 @@ struct IdentifierErrorTests {
         #expect(diagnostics.errors.allSatisfy { $0.code == .identifierCollision })
     }
 
-    // kills: reserved-name check applied even though the SQL member is omitted (SPEC 12.3 "scope not included")
+    // kills: reserved-name check applied even though the SQL member is omitted
     @Test func typeScriptRootCollectionNamedSqlIsFineWithoutSqlScope() {
         let model = TestSupport.makeModel(dbs: [TestSupport.sqlDatabase("main", [TestSupport.sqlTable("t")])], collections: [TestSupport.fsCollection("sql")])
         #expect(TestSupport.failure(.typeScript, model, scopes: [.firestore]) == nil)

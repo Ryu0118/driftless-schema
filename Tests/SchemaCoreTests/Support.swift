@@ -58,7 +58,7 @@ enum TestSupport {
         SourceLocation(file: file, line: line)
     }
 
-    /// The SPEC section 5 worked example. `reversed` feeds every unordered collection in reverse
+    /// The worked example. `reversed` feeds every unordered collection in reverse
     /// canonical order so the canonicalisation in `SchemaModel.init` is exercised.
     static func specExampleModel(reversed: Bool) -> SchemaModel {
         let users = SQLTable(

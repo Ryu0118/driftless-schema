@@ -1,7 +1,7 @@
 /// A JSON value restricted to what driftless emits, with a byte-exact serialization.
 ///
 /// `JSONEncoder` is deliberately not used: its pretty-printing separators and `/` escaping
-/// differ between Apple Foundation and swift-corelibs-foundation. See SPEC.md "Determinism".
+/// differ between Apple Foundation and swift-corelibs-foundation.
 ///
 /// There is no floating-point case: the model never contains non-integer numbers.
 public indirect enum CanonicalJSON: Sendable, Hashable {

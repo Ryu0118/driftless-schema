@@ -15,7 +15,7 @@ public struct SQLiteDatabaseConfig: Sendable, Hashable {
     public var name: String
     /// Where the schema comes from.
     public var source: SQLiteSource
-    /// Whether migration files may share a numeric prefix (SPEC section 4.1). Only meaningful for `.migrations`.
+    /// Whether migration files may share a numeric prefix. Only meaningful for `.migrations`.
     public var allowDuplicatePrefixes: Bool
 
     /// Creates a database entry.
@@ -45,7 +45,7 @@ public struct FirestoreConfig: Sendable, Hashable {
 
 /// Mirrors `RulesCheckOptions` without depending on SchemaFirestore.
 public struct RulesOptionsConfig: Sendable, Hashable {
-    /// Whether a catch-all `match /{document=**}` is accepted (SPEC section 11).
+    /// Whether a catch-all `match /{document=**}` is accepted.
     public var allowCatchAll: Bool
 
     /// Creates rules options.

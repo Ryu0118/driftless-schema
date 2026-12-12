@@ -1,4 +1,4 @@
-/// Locale-independent string ordering by Unicode scalar values (SPEC section 6, rule 2).
+/// Locale-independent string ordering by Unicode scalar values.
 ///
 /// `String.<` applies canonical equivalence, so differently-normalized but equivalent
 /// strings compare equal and their relative order would depend on input order. Every

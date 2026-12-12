@@ -3,7 +3,7 @@ internal import SchemaCore
 internal import SchemaFirestore
 internal import SchemaSQLite
 
-/// Loads every configured source and derives the canonical model (SPEC sections 4 and 5).
+/// Loads every configured source and derives the canonical model.
 struct ModelBuilder {
     let fileSystem: any FileSystem
     let config: ProjectConfig
