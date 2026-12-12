@@ -11,7 +11,33 @@ public enum ManagedRulesUpdater {
     /// Throws (all reported together, located in `file`): `.rulesSyntaxError`,
     /// `.rulesManagedMarkerInvalid`, `.rulesManagedRegionOrphaned`,
     /// `.rulesManagedRegionMisplaced`, `.rulesUnknownPredicate`.
-    public static func update(rules source: String, schema _: FirestoreSchema, file _: ProjectPath) throws(Diagnostics) -> String {
-        source
+    public static func update(rules source: String, schema: FirestoreSchema, file: ProjectPath) throws(Diagnostics) -> String {
+        let lines = source.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        var scanner = ManagedMarkerScanner(file: file.description)
+        let regions = scanner.scan(lines)
+        guard scanner.errors.isEmpty else {
+            throw Diagnostics(scanner.errors)
+        }
+        var blanked = lines
+        for region in regions {
+            for index in region.begin + 1 ..< region.end {
+                blanked[index] = ""
+            }
+        }
+        let structure: RulesStructure
+        do {
+            var reader = RulesTreeReader(scanner: RulesScanner(source: blanked.joined(separator: "\n"), file: file.description))
+            structure = try reader.readStructure()
+        } catch {
+            throw Diagnostics([error])
+        }
+        var plan = ManagedRulesPlan(lines: lines, schema: schema, structure: structure, file: file.description)
+        plan.place(regions)
+        plan.checkPredicates()
+        plan.appendMissing(besides: regions)
+        guard plan.errors.isEmpty else {
+            throw Diagnostics(plan.errors)
+        }
+        return plan.render()
     }
 }
