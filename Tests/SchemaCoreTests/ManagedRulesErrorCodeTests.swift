@@ -8,6 +8,8 @@ struct ManagedRulesErrorCodeTests {
         (.rulesManagedRegionOrphaned, "rules-managed-region-orphaned"),
         (.rulesManagedRegionMisplaced, "rules-managed-region-misplaced"),
         (.rulesUnknownPredicate, "rules-unknown-predicate"),
+        (.rulesManagedRegionHandWritten, "rules-managed-region-hand-written"),
+        (.rulesManagedAdoptUnmatched, "rules-managed-adopt-unmatched"),
     ]
 
     // kills: a renamed error code (the raw values are printed by the CLI and documented in docs/managed-rules.md)

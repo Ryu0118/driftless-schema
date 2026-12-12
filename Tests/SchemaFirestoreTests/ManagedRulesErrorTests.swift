@@ -14,7 +14,6 @@ private let existingPostsRegion = TestSupport.markers("posts")
 private let unknownPredicateBodies: [BodyCase] = [
     BodyCase("no function at all and no region yet", "    match /legacy/{x} { allow read: if true; }"),
     BodyCase("no function at all with an existing region", existingPostsRegion),
-    BodyCase("a function only inside a managed region", "    // driftless:begin posts\n    function isAdmin() {\n      return true;\n    }\n    // driftless:end posts"),
     BodyCase("a longer name is declared", "    function isAdminUser() {\n      return true;\n    }\n\n" + existingPostsRegion),
     BodyCase("a shorter name is declared", "    function isAdm() {\n      return true;\n    }\n\n" + existingPostsRegion),
     BodyCase("the name in another case is declared", "    function isadmin() {\n      return true;\n    }\n\n" + existingPostsRegion),

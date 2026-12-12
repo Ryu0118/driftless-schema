@@ -146,8 +146,8 @@ struct ManagedRulesRenderingTests {
         #expect(TestSupport.region(result, "rateLimits") == expected)
     }
 
-    // kills: old region content kept or merged (everything between the markers must be replaced)
-    @Test func staleRegionContentIsReplaced() throws {
+    // kills: old region content kept or merged (everything between the markers must be replaced when the region is adopted)
+    @Test func staleRegionContentIsReplacedWhenAdopted() throws {
         let stale = """
             // driftless:begin items
             // a hand-written note inside a region is replaced too
@@ -159,7 +159,7 @@ struct ManagedRulesRenderingTests {
             // driftless:end items
         """
         let schema = TestSupport.tree(TestSupport.rcol("items", id: "itemId", rules: RulesYAML.block(read: .authenticated)))
-        let result = try TestSupport.updated(TestSupport.root(stale), schema)
+        let result = try TestSupport.updated(TestSupport.root(stale), schema, adopting: [TestSupport.collectionPath("items")])
         #expect(result.contains("oldName") == false)
         #expect(result.contains("hand-written note") == false)
         #expect(result.contains("/other/") == false)
@@ -168,7 +168,7 @@ struct ManagedRulesRenderingTests {
 
     // kills: generated lines and both markers not using the begin marker's indentation (the end marker keeps its own)
     @Test func regionUsesTheBeginMarkersIndentation() throws {
-        let odd = "   // driftless:begin items\n        // stale\n// driftless:end items"
+        let odd = "   // driftless:begin items\n        match /items/{itemId} {\n  allow read: if false;\n        }\n// driftless:end items"
         let schema = TestSupport.tree(TestSupport.rcol("items", id: "itemId", rules: RulesYAML.block(read: .everyone)))
         let result = try TestSupport.updated(TestSupport.root(odd), schema)
         let expected = """

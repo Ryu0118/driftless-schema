@@ -25,7 +25,7 @@ struct ErrorsTests {
             "rules-syntax-error", "rules-unknown-path", "rules-server-collection-exposed",
             "rules-client-collection-uncovered", "rules-unsupported-wildcard",
             "rules-managed-marker-invalid", "rules-managed-region-orphaned", "rules-managed-region-misplaced",
-            "rules-unknown-predicate",
+            "rules-unknown-predicate", "rules-managed-region-hand-written", "rules-managed-adopt-unmatched",
             "identifier-collision", "identifier-invalid",
             "diagram-group-unknown-table", "diagram-group-overlap",
             "external-command-failed", "external-command-unavailable",
