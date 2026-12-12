@@ -185,7 +185,12 @@ struct ManagedRulesHandWrittenPipelineTests {
         try pipeline.write(plan)
         #expect(fs.text(ManagedExample.rulesPath) == written)
         #expect(try pipeline.check(config: config).isEmpty)
-        #expect(try pipeline.plan(config: config) == plan, "the second run must give the same files and warnings")
+        // The warning is located in the file as read, so after the write it points at the match's new line.
+        let second = try pipeline.plan(config: config)
+        #expect(second.files == plan.files, "the second run must give the same files")
+        #expect(second.warnings.map(\.code) == plan.warnings.map(\.code))
+        #expect(second.warnings.map(\.message) == plan.warnings.map(\.message))
+        #expect(try second.warnings.first?.location?.line == Self.line(of: "match /posts/{postId} {", in: written))
     }
 
     // kills: warnings invented for projects whose collections all have regions, or whose locked collections are matched by hand

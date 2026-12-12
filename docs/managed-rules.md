@@ -210,7 +210,8 @@ unaffected:
 <rules file>:<line>: warning[rules-managed-rules-unused]: <message naming the collection>
 ```
 
-The line is that of the first such `match` in source order. Warnings are sorted like errors and are
+The line is that of the first such `match` in source order, in the rules file as read (before any
+region is appended). Warnings are sorted like errors and are
 printed only when the run reports no error. `access: locked` collections are not warned about.
 
 ## Error codes
