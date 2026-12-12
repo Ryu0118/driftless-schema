@@ -18,16 +18,21 @@ public enum FirestoreSchemaParser {
     /// Cross-references (`references:`, `mirrors:`) are NOT resolved here; see `RelationResolver`.
     /// - Parameter file: Used for diagnostic locations only.
     public static func parse(yaml: String, file: ProjectPath) throws(Diagnostics) -> FirestoreSchema {
-        fatalError("unimplemented")
+        let root = try compose(yaml, file: file)
+        var reader = FirestoreSchemaReader(file: file.description)
+        let schema = reader.readRoot(root)
+        guard reader.errors.isEmpty else {
+            throw Diagnostics(reader.errors)
+        }
+        return schema
     }
-}
 
-/// The published JSON Schema for `firestore-schema.yml`, for editor completion
-/// (e.g. `# yaml-language-server: $schema=...`). The repository commits the same text at
-/// `schemas/firestore-schema.v1.json`; a test asserts they are identical.
-public enum FirestoreSchemaJSONSchema {
-    /// Canonical-JSON serialized JSON Schema (draft 2020-12).
-    public static var text: String {
-        fatalError("unimplemented")
+    /// Composes the YAML node tree, mapping Yams failures to diagnostics.
+    private static func compose(_ yaml: String, file: ProjectPath) throws(Diagnostics) -> Node? {
+        do {
+            return try Yams.compose(yaml: yaml)
+        } catch {
+            throw Diagnostics([YAMLFailure.diagnostic(for: error, file: file.description)])
+        }
     }
 }

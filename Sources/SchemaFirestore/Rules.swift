@@ -13,10 +13,12 @@ public enum RulesPathSegment: Sendable, Hashable {
 /// A `match` block with its full path (outer `match` paths concatenated), with the
 /// `/databases/{database}/documents` prefix removed.
 public struct RulesMatch: Sendable, Hashable {
+    /// The flattened path segments, outermost first.
     public var segments: [RulesPathSegment]
     /// 1-based line of the `match` keyword.
     public var line: Int
 
+    /// Creates a match from its flattened segments and the line of its `match` keyword.
     public init(segments: [RulesPathSegment], line: Int) {
         self.segments = segments
         self.line = line
@@ -35,14 +37,17 @@ public enum RulesParser {
     /// - Returns: Every `match` (including intermediate ones), in source order, except the
     ///   top-level `/databases/{x}/documents` match, which flattens to zero segments and is omitted.
     public static func parse(_ source: String, file: ProjectPath) throws(DriftlessError) -> [RulesMatch] {
-        fatalError("unimplemented")
+        var reader = RulesTreeReader(scanner: RulesScanner(source: source, file: file.description))
+        return try reader.read()
     }
 }
 
+/// Options for `RulesConsistencyChecker`.
 public struct RulesCheckOptions: Sendable, Hashable, Codable {
     /// Allow a trailing catch-all such as `match /{document=**}` (default `false`).
     public var allowCatchAll: Bool
 
+    /// Creates options; the catch-all is rejected unless `allowCatchAll` is `true`.
     public init(allowCatchAll: Bool = false) {
         self.allowCatchAll = allowCatchAll
     }
@@ -63,6 +68,24 @@ public enum RulesConsistencyChecker {
         file: ProjectPath,
         options: RulesCheckOptions = RulesCheckOptions()
     ) -> [DriftlessError] {
-        fatalError("unimplemented")
+        let walker = RulesPathWalker(schema: schema, file: file.description, options: options)
+        var errors: [DriftlessError] = []
+        var covered: [CollectionPath] = []
+        for match in matches {
+            switch walker.walk(match) {
+            case let .resolved(collections):
+                let exposed = collections.filter { $0.collection.access == .server }
+                errors += exposed.map { walker.exposed($0.path, line: match.line) }
+                covered += collections.filter { $0.collection.access == .client }.map(\.path)
+            case .ignored:
+                continue
+            case let .violation(error):
+                errors.append(error)
+            }
+        }
+        for located in schema.allCollections() where located.collection.access == .client && !covered.contains(located.path) {
+            errors.append(walker.uncovered(located.path))
+        }
+        return Array(Set(errors)).sorted()
     }
 }
