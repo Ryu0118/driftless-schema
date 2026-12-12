@@ -127,7 +127,8 @@ struct ManagedRulesRenderingTests {
     @Test(arguments: renderCases)
     func regionContentFollowsTheRenderingRules(_ testCase: RenderCase) throws {
         let schema = TestSupport.tree(TestSupport.rcol("items", id: "itemId", rules: testCase.rules))
-        let result = try TestSupport.updated(TestSupport.root(TestSupport.emptyRegion("items")), schema)
+        let functions = "    function isAdmin() { return true; }\n    function canEdit(id) { return true; }\n    function p(a) { return true; }\n"
+        let result = try TestSupport.updated(TestSupport.root(functions + TestSupport.emptyRegion("items")), schema)
         #expect(TestSupport.region(result, "items") == expectedRegion(testCase.allowLines))
     }
 

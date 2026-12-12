@@ -275,7 +275,7 @@ struct ManagedRulesAppendTests {
         let schema = TestSupport.tree(TestSupport.rcol("users", id: "userId", collections: [
             TestSupport.rcol("projects", id: "projectId", collections: [TestSupport.rcol("tasks", id: "taskId", rules: rules)]),
         ]))
-        let body = "    match /users/{uid}/projects/{pid} {\n      // driftless:begin users/projects/tasks\n      // driftless:end users/projects/tasks\n    }"
+        let body = "    function canEdit(a, b, c) { return true; }\n    match /users/{uid}/projects/{pid} {\n      // driftless:begin users/projects/tasks\n      // driftless:end users/projects/tasks\n    }"
         let result = try TestSupport.updated(TestSupport.root(body), schema)
         let expected = """
               // driftless:begin users/projects/tasks
