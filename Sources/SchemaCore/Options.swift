@@ -7,26 +7,36 @@ public enum AccessorScope: Sendable, Hashable, Codable, Comparable {
 
     /// `firestore` first, then SQL scopes by database name.
     public static func < (lhs: AccessorScope, rhs: AccessorScope) -> Bool {
-        fatalError("unimplemented")
+        switch (lhs, rhs) {
+        case (.firestore, .sql): true
+        case let (.sql(left), .sql(right)): ScalarOrder.precedes(left, right)
+        default: false
+        }
     }
 }
 
 /// Swift access level for generated declarations.
 public enum SwiftAccessLevel: String, Sendable, Hashable, Codable {
+    /// `public` declarations.
     case `public`
+    /// `package` declarations.
     case package
+    /// `internal` declarations (no modifier needed, but emitted explicitly).
     case `internal`
 }
 
 /// Options for one generated Swift accessor file.
 public struct SwiftAccessorOptions: Sendable, Hashable, Codable {
+    /// Output file path.
     public var path: ProjectPath
     /// Name of the root `enum` (default `Schema`).
     public var namespace: String
+    /// Access level of every generated declaration.
     public var accessLevel: SwiftAccessLevel
     /// Non-empty; sorted and unique.
     public var scopes: [AccessorScope]
 
+    /// Creates Swift accessor options.
     public init(path: ProjectPath, namespace: String = "Schema", accessLevel: SwiftAccessLevel = .public, scopes: [AccessorScope]) {
         self.path = path
         self.namespace = namespace
@@ -37,12 +47,14 @@ public struct SwiftAccessorOptions: Sendable, Hashable, Codable {
 
 /// Options for one generated TypeScript accessor file.
 public struct TypeScriptAccessorOptions: Sendable, Hashable, Codable {
+    /// Output file path.
     public var path: ProjectPath
     /// Name of the exported root `const` (default `schema`).
     public var namespace: String
     /// Non-empty; sorted and unique.
     public var scopes: [AccessorScope]
 
+    /// Creates TypeScript accessor options.
     public init(path: ProjectPath, namespace: String = "schema", scopes: [AccessorScope]) {
         self.path = path
         self.namespace = namespace
@@ -52,12 +64,14 @@ public struct TypeScriptAccessorOptions: Sendable, Hashable, Codable {
 
 /// A named group of tables that should share a diagram page.
 public struct DiagramGroup: Sendable, Hashable, Codable {
+    /// The database whose tables the group lists.
     public var database: String
     /// Group name; becomes part of the page file name (`[a-z0-9-]+`).
     public var name: String
     /// Exact table names (no globs). Sorted and unique.
     public var tables: [String]
 
+    /// Creates a diagram group.
     public init(database: String, name: String, tables: [String]) {
         self.database = database
         self.name = name
@@ -77,6 +91,7 @@ public struct DiagramOptions: Sendable, Hashable, Codable {
     /// Title shown on the index page.
     public var title: String
 
+    /// Creates diagram options.
     public init(directory: ProjectPath, maxNodesPerPage: Int = 10, groups: [DiagramGroup] = [], title: String = "Schema") {
         self.directory = directory
         self.maxNodesPerPage = maxNodesPerPage

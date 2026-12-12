@@ -3,9 +3,11 @@ public struct SchemaModel: Sendable, Hashable, Codable, CanonicalJSONConvertible
     /// Format version of the model JSON. Bumped only on incompatible changes.
     public static let currentFormatVersion = 1
 
+    /// Format version written as `formatVersion`.
     public var formatVersion: Int
     /// Sorted by `name`.
     public var databases: [SQLDatabase]
+    /// The Firestore tree, or `nil` when no Firestore schema is configured.
     public var firestore: FirestoreSchema?
     /// Sorted with `Relation.<`.
     public var relations: [Relation]
@@ -19,16 +21,19 @@ public struct SchemaModel: Sendable, Hashable, Codable, CanonicalJSONConvertible
         firestore: FirestoreSchema?,
         relations: [Relation]
     ) {
-        fatalError("unimplemented")
+        self.formatVersion = formatVersion
+        self.databases = ModelCanonicalizer.databases(databases)
+        self.firestore = firestore.map(ModelCanonicalizer.firestore)
+        self.relations = relations.sorted()
     }
 
     /// The canonical JSON tree; see SPEC.md "Canonical model JSON" for the exact shape.
     public var canonicalJSON: CanonicalJSON {
-        fatalError("unimplemented")
+        ModelJSONEncoding.model(self)
     }
 
     /// `canonicalJSON.serialized()` - the exact bytes written to the model output file.
     public func modelJSONText() -> String {
-        fatalError("unimplemented")
+        canonicalJSON.serialized()
     }
 }

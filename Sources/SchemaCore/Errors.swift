@@ -1,25 +1,8 @@
-/// A position in a project-relative input file, used to point diagnostics at their cause.
-public struct SourceLocation: Sendable, Hashable, Codable, Comparable {
-    /// Project-relative path of the file (forward slashes, no leading `./`).
-    public var file: String
-    /// 1-based line number, or `nil` when the location is the whole file.
-    public var line: Int?
-
-    public init(file: String, line: Int? = nil) {
-        self.file = file
-        self.line = line
-    }
-
-    /// Orders by file (Unicode scalar order), then by line (`nil` first).
-    public static func < (lhs: SourceLocation, rhs: SourceLocation) -> Bool {
-        fatalError("unimplemented")
-    }
-}
-
 /// Stable, machine-readable error identifiers. The raw value is part of the public
 /// contract (printed by the CLI as `error[<rawValue>]`) and never changes once released.
 public enum ErrorCode: String, Sendable, Hashable, Codable, CaseIterable {
     // MARK: Paths and I/O
+
     /// A configured path is absolute, contains `..` that escapes the project root, or is empty.
     case pathOutsideProject = "path-outside-project"
     /// A file could not be read, or is not valid UTF-8.
@@ -28,15 +11,25 @@ public enum ErrorCode: String, Sendable, Hashable, Codable, CaseIterable {
     case fileWriteFailed = "file-write-failed"
 
     // MARK: Configuration (driftless.yml)
+
+    /// `driftless.yml` is not valid YAML.
     case configInvalidYAML = "config-invalid-yaml"
+    /// `version` in `driftless.yml` is not a supported value.
     case configUnsupportedVersion = "config-unsupported-version"
+    /// `driftless.yml` contains a key that is not part of the schema.
     case configUnknownKey = "config-unknown-key"
+    /// A required key is missing from `driftless.yml`.
     case configMissingKey = "config-missing-key"
+    /// A value in `driftless.yml` (or a reference string) has the wrong shape.
     case configInvalidValue = "config-invalid-value"
+    /// Two databases in `driftless.yml` share a name.
     case configDuplicateDatabase = "config-duplicate-database"
+    /// Two outputs share a path, or an output lies inside the diagram directory.
     case configDuplicateOutputPath = "config-duplicate-output-path"
 
     // MARK: SQLite / D1 migrations
+
+    /// A migration directory contains no `.sql` files.
     case migrationDirectoryEmpty = "migration-directory-empty"
     /// Two migration files share the same numeric prefix.
     case migrationDuplicatePrefix = "migration-duplicate-prefix"
@@ -46,88 +39,80 @@ public enum ErrorCode: String, Sendable, Hashable, Codable, CaseIterable {
     case migrationFailed = "migration-failed"
     /// The linked SQLite library is older than the supported minimum.
     case sqliteVersionUnsupported = "sqlite-version-unsupported"
+    /// A schema object could not be introspected (e.g. a view over a dropped table).
     case sqliteIntrospectionFailed = "sqlite-introspection-failed"
     /// A declared FOREIGN KEY references a table or column that does not exist.
     case foreignKeyDangling = "foreign-key-dangling"
 
     // MARK: Relations overlay (relations.yml)
+
+    /// `relations.yml` is not valid YAML or has the wrong shape.
     case relationsInvalidYAML = "relations-invalid-yaml"
+    /// A relation endpoint names a database that does not exist.
     case relationUnknownDatabase = "relation-unknown-database"
+    /// A relation endpoint names a table that does not exist.
     case relationUnknownTable = "relation-unknown-table"
+    /// A relation endpoint names a column that does not exist.
     case relationUnknownColumn = "relation-unknown-column"
+    /// A relation endpoint names a Firestore collection path that does not exist.
     case relationUnknownCollection = "relation-unknown-collection"
+    /// The same `from` / `to` pair is declared more than once.
     case relationDuplicate = "relation-duplicate"
     /// The declared relation duplicates a FOREIGN KEY that SQLite already reports.
     case relationRedundant = "relation-redundant"
 
     // MARK: Firestore schema (firestore-schema.yml)
+
+    /// `firestore-schema.yml` is not valid YAML.
     case firestoreInvalidYAML = "firestore-invalid-yaml"
+    /// `version` in `firestore-schema.yml` is not a supported value.
     case firestoreUnsupportedVersion = "firestore-unsupported-version"
+    /// `firestore-schema.yml` contains a key that is not part of the schema.
     case firestoreUnknownKey = "firestore-unknown-key"
+    /// A required key (`access`, `docId`, ...) is missing.
     case firestoreMissingKey = "firestore-missing-key"
+    /// A collection, field, or path segment name is not valid.
     case firestoreInvalidName = "firestore-invalid-name"
+    /// A duplicate YAML key, or a `docId.name` repeated from an ancestor.
     case firestoreDuplicateName = "firestore-duplicate-name"
+    /// A field `type` is unknown, or `fields` is given under a non-map field.
     case firestoreInvalidFieldType = "firestore-invalid-field-type"
+    /// A field `references:` target does not exist.
     case firestoreUnknownReference = "firestore-unknown-reference"
+    /// A `mirrors:` target table does not exist.
     case firestoreUnknownSQLTable = "firestore-unknown-sql-table"
 
     // MARK: Firestore security rules consistency
+
+    /// The security rules file could not be parsed.
     case rulesSyntaxError = "rules-syntax-error"
+    /// A rules `match` path does not resolve to a collection in the schema.
     case rulesUnknownPath = "rules-unknown-path"
+    /// A rules `match` resolves to an `access: server` collection.
     case rulesServerCollectionExposed = "rules-server-collection-exposed"
+    /// An `access: client` collection is not matched by any rule.
     case rulesClientCollectionUncovered = "rules-client-collection-uncovered"
+    /// A wildcard is used where it is not supported.
     case rulesUnsupportedWildcard = "rules-unsupported-wildcard"
 
     // MARK: Code generation
+
+    /// Two names map to the same generated identifier, or to a reserved member.
     case identifierCollision = "identifier-collision"
+    /// A name cannot be turned into a valid generated identifier.
     case identifierInvalid = "identifier-invalid"
 
     // MARK: Diagrams
+
+    /// A diagram group lists a table that does not exist.
     case diagramGroupUnknownTable = "diagram-group-unknown-table"
+    /// A table appears in more than one diagram group.
     case diagramGroupOverlap = "diagram-group-overlap"
 
     // MARK: External commands (Drizzle export refresh)
+
+    /// An external command exited with a non-zero status.
     case externalCommandFailed = "external-command-failed"
+    /// An external command could not be found or started.
     case externalCommandUnavailable = "external-command-unavailable"
-}
-
-/// A single diagnostic. Equality and ordering ignore nothing: tests may compare whole values,
-/// but should prefer asserting on `code` and `location` because `message` wording may change.
-public struct DriftlessError: Error, Sendable, Hashable, Codable, Comparable, CustomStringConvertible {
-    public var code: ErrorCode
-    public var message: String
-    public var location: SourceLocation?
-
-    public init(code: ErrorCode, message: String, location: SourceLocation? = nil) {
-        self.code = code
-        self.message = message
-        self.location = location
-    }
-
-    /// Orders by location (`nil` last), then `code.rawValue`, then `message`.
-    public static func < (lhs: DriftlessError, rhs: DriftlessError) -> Bool {
-        fatalError("unimplemented")
-    }
-
-    /// `<file>:<line>: error[<code>]: <message>` (location parts omitted when absent).
-    public var description: String {
-        fatalError("unimplemented")
-    }
-}
-
-/// A non-empty, sorted collection of diagnostics, thrown by operations that validate
-/// many things at once and report everything they find instead of stopping at the first error.
-public struct Diagnostics: Error, Sendable, Hashable, CustomStringConvertible {
-    /// Sorted with `DriftlessError.<`; never empty.
-    public let errors: [DriftlessError]
-
-    /// Sorts and de-duplicates `errors`. Precondition: `errors` is not empty.
-    public init(_ errors: [DriftlessError]) {
-        fatalError("unimplemented")
-    }
-
-    /// One `description` per line, LF-separated, no trailing newline.
-    public var description: String {
-        fatalError("unimplemented")
-    }
 }

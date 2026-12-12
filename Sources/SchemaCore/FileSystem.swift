@@ -21,10 +21,12 @@ public protocol FileSystem: Sendable {
 
 /// A file produced by a generator: a project-relative path and its exact contents.
 public struct GeneratedFile: Sendable, Hashable, Comparable {
+    /// Where the file is written.
     public var path: ProjectPath
     /// LF line endings, exactly one trailing `\n`.
     public var contents: String
 
+    /// Creates a generated file.
     public init(path: ProjectPath, contents: String) {
         self.path = path
         self.contents = contents
@@ -32,7 +34,7 @@ public struct GeneratedFile: Sendable, Hashable, Comparable {
 
     /// Orders by `path`.
     public static func < (lhs: GeneratedFile, rhs: GeneratedFile) -> Bool {
-        fatalError("unimplemented")
+        lhs.path < rhs.path
     }
 }
 
@@ -44,43 +46,23 @@ public struct GenerationPlan: Sendable, Hashable {
     /// that are not in `files` are stale and get removed by `generate` / reported by `check`.
     public var ownedDirectories: [ProjectPath]
 
+    /// Creates a plan. Callers pass `files` sorted by path.
     public init(files: [GeneratedFile], ownedDirectories: [ProjectPath]) {
         self.files = files
         self.ownedDirectories = ownedDirectories
     }
 }
 
-/// One difference between a `GenerationPlan` and the files on disk.
-public enum Drift: Sendable, Hashable, Comparable {
-    /// Expected file does not exist.
-    case missing(ProjectPath)
-    /// File exists but its bytes differ. `firstDifferingLine` is 1-based.
-    case modified(ProjectPath, firstDifferingLine: Int)
-    /// File in an owned directory that the plan does not produce.
-    case unexpected(ProjectPath)
-
-    /// Orders by path, then case (`missing` < `modified` < `unexpected`).
-    public static func < (lhs: Drift, rhs: Drift) -> Bool {
-        fatalError("unimplemented")
-    }
-}
-
-public enum DriftDetector {
-    /// Compares the plan against `fileSystem` byte-for-byte (no newline normalization:
-    /// a CRLF checkout of a generated file is drift). Read failures of expected files count
-    /// as `.missing`. Only the top level of each owned directory is scanned.
-    /// - Returns: Sorted drift entries; empty when up to date.
-    public static func detect(plan: GenerationPlan, in fileSystem: any FileSystem) -> [Drift] {
-        fatalError("unimplemented")
-    }
-}
-
 /// Result of running an external process.
 public struct ProcessOutput: Sendable, Hashable {
+    /// The process exit status.
     public var exitCode: Int32
+    /// Everything the process wrote to stdout.
     public var standardOutput: String
+    /// Everything the process wrote to stderr.
     public var standardError: String
 
+    /// Creates a process result.
     public init(exitCode: Int32, standardOutput: String, standardError: String) {
         self.exitCode = exitCode
         self.standardOutput = standardOutput
