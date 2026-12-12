@@ -7,6 +7,8 @@ internal import SchemaSQLite
 struct ModelBuilder {
     let fileSystem: any FileSystem
     let config: ProjectConfig
+    /// Collection paths whose managed regions are rewritten even when hand-written (`--adopt`).
+    var adopting: Set<CollectionPath> = []
 
     /// Derives the model, or throws every diagnostic found across all sources.
     func build() throws(Diagnostics) -> SchemaModel {
@@ -132,12 +134,12 @@ struct ModelBuilder {
         var managed: GeneratedFile?
         if section.manageRules {
             guard let schema, let updated = collector.runAll({ () throws(Diagnostics) in
-                try ManagedRulesUpdater.update(rules: text, schema: schema, file: rulesFile)
+                try ManagedRulesUpdater.update(rules: text, schema: schema, file: rulesFile, adopting: adopting)
             }) else {
                 return (schema, nil)
             }
-            text = updated
-            managed = GeneratedFile(path: rulesFile, contents: updated)
+            text = updated.text
+            managed = GeneratedFile(path: rulesFile, contents: updated.text)
         }
         let matches = collector.run { () throws(DriftlessError) in
             try RulesParser.parse(text, file: rulesFile)

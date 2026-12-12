@@ -10,6 +10,8 @@ struct ManagedRulesPlan {
     let structure: RulesStructure
     /// Project-relative rules file path used in diagnostic locations.
     let file: String
+    /// Collection paths whose regions are rewritten even when their content is hand-written.
+    let adopting: Set<CollectionPath>
     /// Every problem found so far.
     private(set) var errors: [DriftlessError] = []
     /// Begin line index -> (end line index, replacement lines).
@@ -18,11 +20,12 @@ struct ManagedRulesPlan {
     private var insertions: [Int: [[String]]] = [:]
 
     /// Creates an empty plan.
-    init(lines: [String], schema: FirestoreSchema, structure: RulesStructure, file: String) {
+    init(lines: [String], schema: FirestoreSchema, structure: RulesStructure, file: String, adopting: Set<CollectionPath> = []) {
         self.lines = lines
         self.schema = schema
         self.structure = structure
         self.file = file
+        self.adopting = adopting
     }
 
     /// Whether a collection gets a managed region: a client collection with `rules:`, or a locked one.
