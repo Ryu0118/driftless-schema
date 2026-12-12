@@ -4,40 +4,42 @@ import Testing
 
 private let file = "schema/relations.yml"
 
-private func entry(_ from: String, _ to: String, line: Int, note: String? = nil, in path: String = file) -> DeclaredRelation {
-    let parts = from.split(separator: ".").map(String.init)
-    let target: DeclaredRelationTarget
-    if to.hasPrefix("firestore:") {
-        target = .firestore(CollectionPath(segments: to.dropFirst("firestore:".count).split(separator: "/").map(String.init)))
-    } else {
-        let t = to.split(separator: ".").map(String.init)
-        target = .sql(SQLColumnReference(database: t[0], table: t[1], column: t[2]))
+private enum Fixtures {
+    fileprivate static func entry(_ from: String, _ to: String, line: Int, note: String? = nil, in path: String = file) -> DeclaredRelation {
+        let parts = from.split(separator: ".").map(String.init)
+        let target: DeclaredRelationTarget
+        if to.hasPrefix("firestore:") {
+            target = .firestore(CollectionPath(segments: to.dropFirst("firestore:".count).split(separator: "/").map(String.init)))
+        } else {
+            let t = to.split(separator: ".").map(String.init)
+            target = .sql(SQLColumnReference(database: t[0], table: t[1], column: t[2]))
+        }
+        return DeclaredRelation(
+            from: SQLColumnReference(database: parts[0], table: parts[1], column: parts[2]),
+            to: target,
+            note: note,
+            location: SourceLocation(file: path, line: line)
+        )
     }
-    return DeclaredRelation(
-        from: SQLColumnReference(database: parts[0], table: parts[1], column: parts[2]),
-        to: target,
-        note: note,
-        location: SourceLocation(file: path, line: line)
-    )
 }
 
 struct RelationsOverlayParserTests {
     // kills: SPEC 4.2 example mapped wrongly (from/to/note/location)
     @Test func specExample() throws {
-        let relations = try relationsOK([
+        let relations = try TestSupport.relationsOK([
             "version: 1",
             "relations:",
             "  - from: main.comments.user_id",
             "    to: main.users.id",
             "    note: Comment author",
         ])
-        #expect(relations == [entry("main.comments.user_id", "main.users.id", line: 3, note: "Comment author")])
+        #expect(relations == [Fixtures.entry("main.comments.user_id", "main.users.id", line: 3, note: "Comment author")])
     }
 
     // kills: entries lost/merged, firestore targets mis-split, locations pointing at the wrong entry
     // (order of the result is not specified, so compare as sets)
     @Test func multipleEntriesWithSqlAndFirestoreTargets() throws {
-        let relations = try relationsOK([
+        let relations = try TestSupport.relationsOK([
             "version: 1",
             "relations:",
             "  - from: main.comments.user_id",
@@ -50,15 +52,15 @@ struct RelationsOverlayParserTests {
         ])
         #expect(relations.count == 3)
         #expect(Set(relations) == [
-            entry("main.comments.user_id", "main.users.id", line: 3),
-            entry("analytics.events.user_id", "firestore:users/bookmarks", line: 5, note: "Cross store"),
-            entry("main.posts.author_id", "firestore:users", line: 8),
+            Fixtures.entry("main.comments.user_id", "main.users.id", line: 3),
+            Fixtures.entry("analytics.events.user_id", "firestore:users/bookmarks", line: 5, note: "Cross store"),
+            Fixtures.entry("main.posts.author_id", "firestore:users", line: 8),
         ])
     }
 
     // kills: identifiers lowercased/trimmed (comparison is case-sensitive), unicode or spaces mangled; unresolvable names rejected at parse time
     @Test func identifiersArePreservedExactlyAndExistenceIsNotChecked() throws {
-        let relations = try relationsOK([
+        let relations = try TestSupport.relationsOK([
             "version: 1",
             "relations:",
             "  - from: Main.Users.UserID",
@@ -69,15 +71,15 @@ struct RelationsOverlayParserTests {
             "    to: firestore:Users",
         ])
         #expect(Set(relations) == [
-            entry("Main.Users.UserID", "zzz.no_such_table.no_such_column", line: 3),
-            entry("main.my table.my col", "main.\u{30E6}\u{30FC}\u{30B6}\u{30FC}.\u{540D}\u{524D}", line: 5),
-            entry("main.a.b", "firestore:Users", line: 7),
+            Fixtures.entry("Main.Users.UserID", "zzz.no_such_table.no_such_column", line: 3),
+            Fixtures.entry("main.my table.my col", "main.\u{30E6}\u{30FC}\u{30B6}\u{30FC}.\u{540D}\u{524D}", line: 5),
+            Fixtures.entry("main.a.b", "firestore:Users", line: 7),
         ])
     }
 
     // kills: note dropped when absent being turned into "" instead of nil; special characters in note mangled
     @Test func noteIsOptionalAndPreservedVerbatim() throws {
-        let relations = try relationsOK([
+        let relations = try TestSupport.relationsOK([
             "version: 1",
             "relations:",
             "  - from: main.a.b",
@@ -93,7 +95,7 @@ struct RelationsOverlayParserTests {
 
     // kills: parser de-duplicating or rejecting repeated pairs (relation-duplicate belongs to RelationResolver)
     @Test func duplicatePairsAreKeptForTheResolver() throws {
-        let relations = try relationsOK([
+        let relations = try TestSupport.relationsOK([
             "version: 1",
             "relations:",
             "  - from: main.a.b",
@@ -107,25 +109,25 @@ struct RelationsOverlayParserTests {
 
     // kills: empty list rejected
     @Test func emptyRelationsListIsValid() throws {
-        #expect(try relationsOK(["version: 1", "relations: []"]).isEmpty)
+        #expect(try TestSupport.relationsOK(["version: 1", "relations: []"]).isEmpty)
     }
 
     // kills: location file taken from a constant instead of the file argument
     @Test func locationUsesTheGivenFile() throws {
-        let relations = try relationsOK(["version: 1", "relations:", "  - from: main.a.b", "    to: main.c.d"], file: "other/dir/r.yml")
+        let relations = try TestSupport.relationsOK(["version: 1", "relations:", "  - from: main.a.b", "    to: main.c.d"], file: "other/dir/r.yml")
         #expect(relations.first?.location == SourceLocation(file: "other/dir/r.yml", line: 3))
     }
 
     // kills: CRLF input leaking \r into identifiers or shifting lines
     @Test func crlfInputEqualsLfInput() throws {
         let lines = ["version: 1", "relations:", "  - from: main.a.b", "    to: main.c.d", "    note: hi"]
-        #expect(try relationsOK(lines, eol: "\r\n") == relationsOK(lines))
+        #expect(try TestSupport.relationsOK(lines, eol: "\r\n") == TestSupport.relationsOK(lines))
     }
 
     // kills: nondeterminism between two runs
     @Test func parsingTwiceGivesIdenticalResult() throws {
         let lines = ["version: 1", "relations:", "  - from: main.a.b", "    to: main.c.d", "  - from: main.e.f", "    to: firestore:x/y"]
-        #expect(try relationsOK(lines) == relationsOK(lines))
+        #expect(try TestSupport.relationsOK(lines) == TestSupport.relationsOK(lines))
     }
 
     // MARK: Structural rejections (only relations-invalid-yaml exists for this file in SPEC section 8)
@@ -142,7 +144,7 @@ struct RelationsOverlayParserTests {
     // kills: structural problems (bad yaml, missing/unsupported version, missing/unknown entry keys) accepted or given the wrong code
     @Test(arguments: structuralFailures)
     func structuralProblemsAreRejected(testCase: (lines: [String], line: Int?)) throws {
-        let diagnostics = try relationsFailure(testCase.lines)
+        let diagnostics = try TestSupport.relationsFailure(testCase.lines)
         #expect(diagnostics.errors.map(\.code) == [.relationsInvalidYAML])
         #expect(diagnostics.errors.first?.location?.file == file)
         if let line = testCase.line {
@@ -167,7 +169,7 @@ struct RelationsOverlayParserTests {
         ("main.a.b", "firestore:1bad"),
     ])
     func malformedEndpointsAreRejectedAtTheirEntry(from: String, to: String) throws {
-        let diagnostics = try relationsFailure([
+        let diagnostics = try TestSupport.relationsFailure([
             "version: 1",
             "relations:",
             "  - from: main.ok.col",
@@ -181,7 +183,7 @@ struct RelationsOverlayParserTests {
 
     // kills: first-error-only reporting, or partial results returned alongside errors
     @Test func everyBadEntryIsReported() throws {
-        let diagnostics = try relationsFailure([
+        let diagnostics = try TestSupport.relationsFailure([
             "version: 1",
             "relations:",
             "  - from: main.a.b",

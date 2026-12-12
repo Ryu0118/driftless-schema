@@ -52,7 +52,7 @@ struct ProjectPathTests {
     // kills: escaping the root or absolute / Windows / home paths accepted; wrong error code
     @Test(arguments: rejectCases)
     func rejects(raw: String) {
-        let error = failure { () throws(DriftlessError) -> ProjectPath in try ProjectPath(raw) }
+        let error = TestSupport.failure { () throws(DriftlessError) -> ProjectPath in try ProjectPath(raw) }
         #expect(error?.code == .pathOutsideProject, "expected rejection of \(raw)")
     }
 
@@ -96,7 +96,7 @@ struct ProjectPathTests {
     @Test(arguments: appendRejectCases)
     func appendingRejects(base: String, relative: String) throws {
         let p = try ProjectPath(base)
-        let error = failure { () throws(DriftlessError) -> ProjectPath in try p.appending(relative) }
+        let error = TestSupport.failure { () throws(DriftlessError) -> ProjectPath in try p.appending(relative) }
         #expect(error?.code == .pathOutsideProject)
     }
 

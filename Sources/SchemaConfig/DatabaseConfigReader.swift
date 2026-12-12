@@ -11,14 +11,14 @@ enum DatabaseConfigReader {
         var databases: [SQLiteDatabaseConfig] = []
         var seen: Set<String> = []
         for item in items {
-            guard let (name, nameLine, source) = readEntry(item, reader: &reader) else {
+            guard let (name, nameLine, source, allowDuplicatePrefixes) = readEntry(item, reader: &reader) else {
                 continue
             }
             guard seen.insert(name).inserted else {
                 reader.report(.configDuplicateDatabase, "database '\(name)' is declared more than once", line: nameLine)
                 continue
             }
-            databases += source.map { [SQLiteDatabaseConfig(name: name, source: $0)] } ?? []
+            databases += source.map { [SQLiteDatabaseConfig(name: name, source: $0, allowDuplicatePrefixes: allowDuplicatePrefixes)] } ?? []
         }
         return databases.sorted { ScalarOrder.precedes($0.name, $1.name) }
     }
@@ -31,12 +31,26 @@ enum DatabaseConfigReader {
         return name.unicodeScalars.allSatisfy { ("a" ... "z").contains($0) || ("0" ... "9").contains($0) || $0 == "_" }
     }
 
-    /// The entry's valid name and its line, plus its source when that is valid too.
-    private static func readEntry(_ node: Node, reader: inout YAMLReader) -> (String, Int?, SQLiteSource?)? {
-        guard let entry = reader.mapping(node, allowed: ["name", "migrations", "drizzle"], required: ["name"], what: "database") else {
+    /// The entry's valid name and its line, plus its source when that is valid too, and its
+    /// `allowDuplicatePrefixes` flag.
+    private static func readEntry(_ node: Node, reader: inout YAMLReader) -> (String, Int?, SQLiteSource?, Bool)? {
+        let keys = ["name", "migrations", "drizzle", "allowDuplicatePrefixes"]
+        guard let entry = reader.mapping(node, allowed: keys, required: ["name"], what: "database") else {
             return nil
         }
-        let source = readSource(entry, reader: &reader)
+        var source = readSource(entry, reader: &reader)
+        var allowDuplicatePrefixes = false
+        if let flagNode = entry.value("allowDuplicatePrefixes") {
+            if let flag = reader.boolean(flagNode, what: "allowDuplicatePrefixes") {
+                allowDuplicatePrefixes = flag
+            } else {
+                source = nil
+            }
+            if entry.value("drizzle") != nil {
+                reader.report(.configInvalidValue, "allowDuplicatePrefixes applies only to a 'migrations' database", line: reader.line(flagNode))
+                source = nil
+            }
+        }
         guard let nameNode = entry.value("name"), let name = reader.string(nameNode, what: "database name") else {
             return nil
         }
@@ -44,7 +58,7 @@ enum DatabaseConfigReader {
             reader.report(.configInvalidValue, "database name '\(name)' must match [a-z][a-z0-9_]*", line: reader.line(nameNode))
             return nil
         }
-        return (name, reader.line(nameNode), source)
+        return (name, reader.line(nameNode), source, allowDuplicatePrefixes)
     }
 
     private static func readSource(_ entry: YAMLMapping, reader: inout YAMLReader) -> SQLiteSource? {

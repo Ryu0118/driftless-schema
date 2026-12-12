@@ -1,8 +1,10 @@
 import SchemaCore
 import Testing
 
-private func lines(_ l: [String]) -> String {
-    l.joined(separator: "\n") + "\n"
+private enum Fixtures {
+    fileprivate static func lines(_ l: [String]) -> String {
+        l.joined(separator: "\n") + "\n"
+    }
 }
 
 struct CanonicalJSONTests {
@@ -30,7 +32,7 @@ struct CanonicalJSONTests {
             "a": .null,
             "c": .object(["z": .bool(true), "y": .array([.string("s")])]),
         ])
-        #expect(value.serialized() == lines([
+        #expect(value.serialized() == Fixtures.lines([
             "{",
             "  \"a\": null,",
             "  \"b\": [",
@@ -51,7 +53,7 @@ struct CanonicalJSONTests {
     // kills: array of objects/arrays printed inline or with a trailing comma
     @Test func arrayOfContainers() {
         let value = CanonicalJSON.array([.object(["k": .string("v")]), .array([.int(1)])])
-        #expect(value.serialized() == lines([
+        #expect(value.serialized() == Fixtures.lines([
             "[",
             "  {",
             "    \"k\": \"v\"",
@@ -73,7 +75,7 @@ struct CanonicalJSONTests {
             dict[k] = .null
         }
         let expectedOrder = ["", "1", "B", "_", "a", "b", "\u{C6}", "\u{E9}", "\u{212B}", "\u{FF5E}", "\u{1F600}"]
-        let expected = lines(["{"] + expectedOrder.enumerated().map { i, k in
+        let expected = Fixtures.lines(["{"] + expectedOrder.enumerated().map { i, k in
             "  \"\(k)\": null" + (i == expectedOrder.count - 1 ? "" : ",")
         } + ["}"])
         #expect(CanonicalJSON.object(dict).serialized() == expected)
@@ -115,7 +117,7 @@ struct CanonicalJSONTests {
     // kills: keys written without the same escaping as string values
     @Test func keysAreEscaped() {
         let out = CanonicalJSON.object(["a\"b\\c\n": .int(1)]).serialized()
-        #expect(out == lines(["{", "  \"a\\\"b\\\\c\\n\": 1", "}"]))
+        #expect(out == Fixtures.lines(["{", "  \"a\\\"b\\\\c\\n\": 1", "}"]))
     }
 
     // kills: output re-normalized (NFC) so that scalar sequences change

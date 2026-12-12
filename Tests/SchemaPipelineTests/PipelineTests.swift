@@ -6,25 +6,25 @@ import Testing
 
 // MARK: - loadConfig
 
-@Suite("Pipeline.loadConfig")
+@Suite("Loading the project config")
 struct LoadConfigTests {
     // kills: relative paths in the config not parsed into the right databases/outputs
     @Test func parsesWorkedExampleConfig() throws {
         let fs = Example.makeFS()
         let (_, config) = try Example.load(fs)
         #expect(config.databases.map(\.name) == ["main"])
-        #expect(config.databases.first?.source == .migrations(directory: path("db/main/migrations")))
-        #expect(config.relations == path("schema/relations.yml"))
-        #expect(config.firestore?.schema == path("schema/firestore-schema.yml"))
-        #expect(config.firestore?.rules == path("firestore.rules"))
-        #expect(config.outputs.model == path(Example.modelPath))
+        #expect(config.databases.first?.source == .migrations(directory: TestSupport.path("db/main/migrations")))
+        #expect(config.relations == TestSupport.path("schema/relations.yml"))
+        #expect(config.firestore?.schema == TestSupport.path("schema/firestore-schema.yml"))
+        #expect(config.firestore?.rules == TestSupport.path("firestore.rules"))
+        #expect(config.outputs.model == TestSupport.path(Example.modelPath))
     }
 
     // kills: a missing config surfacing as exit 4 (file-read-failed) instead of exit 3
     @Test func missingConfigIsExitThree() throws {
         let fs = FakeFileSystem()
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.loadConfig(at: TestSupport.path("driftless.yml")) })
         #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidConfig)
         #expect(diagnostics.errors.allSatisfy { $0.location?.file == "driftless.yml" })
     }
@@ -34,8 +34,8 @@ struct LoadConfigTests {
         let fs = FakeFileSystem()
         fs.set("driftless.yml", "version: 1\ndatabases: [unclosed\n")
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
-        #expect(codes(diagnostics) == [.configInvalidYAML])
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.loadConfig(at: TestSupport.path("driftless.yml")) })
+        #expect(TestSupport.codes(diagnostics) == [.configInvalidYAML])
         #expect(diagnostics.errors.first?.location?.file == "driftless.yml")
         #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidConfig)
     }
@@ -45,8 +45,8 @@ struct LoadConfigTests {
         let fs = FakeFileSystem()
         fs.set("driftless.yml", "version: 1\nsurprise: true\n")
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
-        #expect(codes(diagnostics) == [.configUnknownKey])
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.loadConfig(at: TestSupport.path("driftless.yml")) })
+        #expect(TestSupport.codes(diagnostics) == [.configUnknownKey])
         #expect(diagnostics.errors.first?.location?.file == "driftless.yml")
     }
 
@@ -56,8 +56,8 @@ struct LoadConfigTests {
         let fs = FakeFileSystem()
         fs.set("driftless.yml", "version: \(version)\n")
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
-        #expect(codes(diagnostics) == [.configUnsupportedVersion])
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.loadConfig(at: TestSupport.path("driftless.yml")) })
+        #expect(TestSupport.codes(diagnostics) == [.configUnsupportedVersion])
     }
 
     // kills: version key not required
@@ -65,8 +65,8 @@ struct LoadConfigTests {
         let fs = FakeFileSystem()
         fs.set("driftless.yml", "outputs:\n  model: generated/schema.json\n")
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
-        #expect(codes(diagnostics).contains(.configMissingKey))
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.loadConfig(at: TestSupport.path("driftless.yml")) })
+        #expect(TestSupport.codes(diagnostics).contains(.configMissingKey))
     }
 
     // kills: escaping paths accepted; path-outside-project mapped to 2
@@ -75,8 +75,8 @@ struct LoadConfigTests {
         let fs = FakeFileSystem()
         fs.set("driftless.yml", "version: 1\noutputs:\n  model: \(output)\n")
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
-        #expect(codes(diagnostics) == [.pathOutsideProject])
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.loadConfig(at: TestSupport.path("driftless.yml")) })
+        #expect(TestSupport.codes(diagnostics) == [.pathOutsideProject])
         #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidConfig)
     }
 
@@ -93,8 +93,8 @@ struct LoadConfigTests {
 
         """)
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
-        #expect(codes(diagnostics) == [.configDuplicateDatabase])
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.loadConfig(at: TestSupport.path("driftless.yml")) })
+        #expect(TestSupport.codes(diagnostics) == [.configDuplicateDatabase])
     }
 
     // kills: two outputs sharing one path accepted (one would silently overwrite the other)
@@ -110,14 +110,14 @@ struct LoadConfigTests {
 
         """)
         let pipeline = Pipeline(fileSystem: fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.loadConfig(at: path("driftless.yml")) })
-        #expect(codes(diagnostics).contains(.configDuplicateOutputPath))
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.loadConfig(at: TestSupport.path("driftless.yml")) })
+        #expect(TestSupport.codes(diagnostics).contains(.configDuplicateOutputPath))
     }
 }
 
 // MARK: - buildModel
 
-@Suite("Pipeline.buildModel")
+@Suite("Building the schema model")
 struct BuildModelTests {
     // kills: any deviation from the SPEC worked example bytes
     @Test func workedExampleModelMatchesSpecBytes() throws {
@@ -271,8 +271,8 @@ struct BuildModelTests {
         let fs = Example.makeFS()
         fs.set("db/main/migrations/0003_rename.sql", "ALTER TABLE comments RENAME COLUMN user_id TO author_user_id;\n")
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics) == [.relationUnknownColumn])
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics) == [.relationUnknownColumn])
         #expect(diagnostics.errors.first?.location?.file == "schema/relations.yml")
         #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidInput)
     }
@@ -282,8 +282,8 @@ struct BuildModelTests {
         let fs = Example.makeFS()
         fs.set("schema/relations.yml", "version: 1\nrelations:\n  - from: main.Comments.user_id\n    to: main.users.id\n")
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics) == [.relationUnknownTable])
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics) == [.relationUnknownTable])
         #expect(diagnostics.errors.first?.location?.file == "schema/relations.yml")
     }
 
@@ -299,8 +299,8 @@ struct BuildModelTests {
         let fs = Example.makeFS()
         fs.set("schema/relations.yml", "version: 1\nrelations:\n  - from: \(from)\n    to: \(to)\n")
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics) == [code])
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics) == [code])
         #expect(diagnostics.errors.first?.location?.file == "schema/relations.yml")
     }
 
@@ -318,8 +318,8 @@ struct BuildModelTests {
 
         """)
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics) == [.relationDuplicate])
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics) == [.relationDuplicate])
     }
 
     // kills: a declaration restating an existing FOREIGN KEY accepted
@@ -327,8 +327,8 @@ struct BuildModelTests {
         let fs = Example.makeFS()
         fs.set("schema/relations.yml", "version: 1\nrelations:\n  - from: main.comments.post_id\n    to: main.posts.id\n")
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics) == [.relationRedundant])
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics) == [.relationRedundant])
     }
 
     // kills: dangling FK not detected through the pipeline, or mapped to the wrong exit code
@@ -337,8 +337,8 @@ struct BuildModelTests {
         fs.set("db/main/migrations/0002_comments.sql", "CREATE TABLE comments (id INTEGER PRIMARY KEY, post_id INTEGER, FOREIGN KEY (post_id) REFERENCES ghosts(id));\n")
         fs.set("schema/relations.yml", "version: 1\nrelations: []\n")
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics).contains(.foreignKeyDangling))
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics).contains(.foreignKeyDangling))
         #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidInput)
     }
 
@@ -355,8 +355,8 @@ struct BuildModelTests {
             fs.set("db/main/migrations/\(name)", text)
         }
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics).contains(.migrationDirectoryEmpty))
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics).contains(.migrationDirectoryEmpty))
         #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidInput)
     }
 
@@ -368,8 +368,8 @@ struct BuildModelTests {
         fs.delete("db/main/migrations/0002_comments.sql")
         fs.set("db/main/migrations/001_other.sql", "CREATE TABLE b (id INTEGER PRIMARY KEY);\n")
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics).contains(.migrationDuplicatePrefix))
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics).contains(.migrationDuplicatePrefix))
     }
 
     // kills: byte order vs numeric order disagreement accepted
@@ -380,8 +380,8 @@ struct BuildModelTests {
         fs.set("db/main/migrations/9_a.sql", "CREATE TABLE a (id INTEGER PRIMARY KEY);\n")
         fs.set("db/main/migrations/10_b.sql", "CREATE TABLE b (id INTEGER PRIMARY KEY);\n")
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics).contains(.migrationOrderAmbiguous))
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics).contains(.migrationOrderAmbiguous))
     }
 
     // kills: SQL error not reported as migration-failed pointing at the failing file
@@ -390,7 +390,7 @@ struct BuildModelTests {
         fs.set("db/main/migrations/0002_comments.sql", "CREATE TABLE broken (;\n")
         fs.set("schema/relations.yml", "version: 1\nrelations: []\n")
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
         let error = try #require(diagnostics.errors.first { $0.code == .migrationFailed })
         #expect(error.location?.file == "db/main/migrations/0002_comments.sql")
         #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidInput)
@@ -401,8 +401,8 @@ struct BuildModelTests {
         let fs = Example.makeFS()
         fs.makeUnreadable("db/main/migrations/0001_init.sql")
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics).contains(.fileReadFailed))
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics).contains(.fileReadFailed))
         #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .environment)
     }
 
@@ -411,8 +411,8 @@ struct BuildModelTests {
         let fs = Example.makeFS()
         fs.delete("schema/relations.yml")
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics) == [.fileReadFailed])
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics) == [.fileReadFailed])
         #expect(diagnostics.errors.first?.location?.file == "schema/relations.yml")
         #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .environment)
     }
@@ -426,8 +426,8 @@ struct BuildModelTests {
         fs.set("schema/relations.yml", "version: 1\nrelations: [unclosed\n")
         fs.set("schema/firestore-schema.yml", "version: 1\ncollections: [unclosed\n")
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics).isSuperset(of: [.migrationFailed, .relationsInvalidYAML, .firestoreInvalidYAML]))
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics).isSuperset(of: [.migrationFailed, .relationsInvalidYAML, .firestoreInvalidYAML]))
         let byCode = Dictionary(grouping: diagnostics.errors, by: \.code)
         #expect(byCode[.relationsInvalidYAML]?.first?.location?.file == "schema/relations.yml")
         #expect(byCode[.firestoreInvalidYAML]?.first?.location?.file == "schema/firestore-schema.yml")
@@ -440,8 +440,8 @@ struct BuildModelTests {
         fs.set("schema/relations.yml", "version: 1\nrelations:\n  - from: main.comments.user_id\n    to: main.nothing.id\n")
         fs.set("schema/firestore-schema.yml", Example.firestoreSchema.replacingOccurrences(of: "mirrors: main.users", with: "mirrors: main.nothing"))
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics).isSuperset(of: [.relationUnknownTable, .firestoreUnknownSQLTable]))
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics).isSuperset(of: [.relationUnknownTable, .firestoreUnknownSQLTable]))
     }
 
     // kills: exit code chosen from the first error rather than by family precedence
@@ -450,8 +450,8 @@ struct BuildModelTests {
         fs.makeUnreadable("schema/relations.yml")
         fs.set("schema/firestore-schema.yml", "version: 1\ncollections: [unclosed\n")
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics).isSuperset(of: [.fileReadFailed, .firestoreInvalidYAML]))
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics).isSuperset(of: [.fileReadFailed, .firestoreInvalidYAML]))
         #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .environment)
     }
 
@@ -462,8 +462,8 @@ struct BuildModelTests {
         let fs = Example.makeFS()
         fs.set("schema/firestore-schema.yml", "version: 1\ncollections:\n  users:\n    docId: { name: userId }\n")
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics).contains(.firestoreMissingKey))
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics).contains(.firestoreMissingKey))
         #expect(diagnostics.errors.first { $0.code == .firestoreMissingKey }?.location?.file == "schema/firestore-schema.yml")
     }
 
@@ -472,8 +472,8 @@ struct BuildModelTests {
         let fs = Example.makeFS()
         fs.set("firestore.rules", Example.rules.replacingOccurrences(of: "match /bookmarks/{bookmarkId} {\n        allow read, write: if request.auth.uid == userId;\n      }", with: ""))
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics).contains(.rulesClientCollectionUncovered))
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics).contains(.rulesClientCollectionUncovered))
         #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidInput)
     }
 
@@ -485,8 +485,8 @@ struct BuildModelTests {
             with: "    match /auditLogs/{logId} {\n      allow read: if true;\n    }\n    match /users/{userId} {"
         ))
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics).contains(.rulesServerCollectionExposed))
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics).contains(.rulesServerCollectionExposed))
     }
 
     // kills: unbalanced braces accepted; rules error not located at the rules file
@@ -494,8 +494,8 @@ struct BuildModelTests {
         let fs = Example.makeFS()
         fs.set("firestore.rules", "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n")
         let (pipeline, config) = try Example.load(fs)
-        let diagnostics = try #require(failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
-        #expect(codes(diagnostics).contains(.rulesSyntaxError))
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics).contains(.rulesSyntaxError))
         #expect(diagnostics.errors.first { $0.code == .rulesSyntaxError }?.location?.file == "firestore.rules")
     }
 
@@ -505,5 +505,133 @@ struct BuildModelTests {
         fs.delete("firestore.rules")
         let (pipeline, config) = try Example.load(fs)
         #expect(try pipeline.buildModel(config: config).modelJSONText() == ExpectedExample.modelJSON)
+    }
+}
+
+// MARK: - allowDuplicatePrefixes
+
+private enum Fixtures {
+    static func duplicatePrefixConfig(_ databases: [(name: String, flag: String?)]) -> String {
+        var text = "version: 1\ndatabases:\n"
+        for database in databases {
+            text += "  - name: \(database.name)\n    migrations: db/\(database.name)/migrations\n"
+            if let flag = database.flag {
+                text += "    allowDuplicatePrefixes: \(flag)\n"
+            }
+        }
+        return text + "outputs:\n  model: generated/schema.json\n"
+    }
+
+    /// Three files that share the numeric prefix `0001`; they only apply cleanly in name order.
+    static func duplicatePrefixFS(config: String, database: String = "main") -> FakeFileSystem {
+        let fs = FakeFileSystem()
+        fs.set("driftless.yml", config)
+        fs.set("db/\(database)/migrations/0001_a_create.sql", "CREATE TABLE t (id INTEGER PRIMARY KEY);\n")
+        fs.set("db/\(database)/migrations/0001_b_alter.sql", "ALTER TABLE t ADD COLUMN extra TEXT;\n")
+        fs.set("db/\(database)/migrations/0001_c_index.sql", "CREATE INDEX t_extra_idx ON t (extra);\n")
+        return fs
+    }
+}
+
+@Suite("Duplicate migration prefixes in the pipeline")
+struct AllowDuplicatePrefixesPipelineTests {
+    // kills: shared prefixes accepted without the flag (default) or with an explicit false
+    @Test(arguments: [nil, "false"] as [String?])
+    func sharedPrefixIsRejectedWithoutTheFlag(flag: String?) throws {
+        let fs = Fixtures.duplicatePrefixFS(config: Fixtures.duplicatePrefixConfig([("main", flag)]))
+        let (pipeline, config) = try Example.load(fs)
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics) == [.migrationDuplicatePrefix])
+        #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidInput)
+    }
+
+    // kills: the pipeline does not pass the database flag to MigrationOrdering, or applies the files in the wrong order
+    @Test func sharedPrefixIsAppliedInNameOrderWithTheFlag() throws {
+        let fs = Fixtures.duplicatePrefixFS(config: Fixtures.duplicatePrefixConfig([("main", "true")]))
+        let (pipeline, config) = try Example.load(fs)
+        let model = try pipeline.buildModel(config: config)
+        let json = model.modelJSONText()
+        #expect(json.contains("\"t\""))
+        #expect(json.contains("\"extra\""))
+        #expect(json.contains("t_extra_idx"))
+    }
+
+    // kills: the flag is honoured by buildModel but not by the generation plan
+    @Test func planSucceedsWithTheFlag() throws {
+        let fs = Fixtures.duplicatePrefixFS(config: Fixtures.duplicatePrefixConfig([("main", "true")]))
+        let (pipeline, config) = try Example.load(fs)
+        let plan = try pipeline.plan(config: config)
+        let generated = try #require(plan.files.first { $0.path == TestSupport.path("generated/schema.json") })
+        #expect(generated.contents.contains("\"extra\""))
+    }
+
+    // kills: ties are broken by the text after the prefix (a before z) or the prefix width instead of the whole name, so the ALTER runs before the CREATE (migration-failed)
+    @Test func wrongNameOrderWouldFailSoTheRightOrderIsUsed() throws {
+        let fs = FakeFileSystem()
+        fs.set("driftless.yml", Fixtures.duplicatePrefixConfig([("main", "true")]))
+        fs.set("db/main/migrations/001_z_first.sql", "CREATE TABLE t (id INTEGER PRIMARY KEY);\n")
+        fs.set("db/main/migrations/1_a_second.sql", "ALTER TABLE t ADD COLUMN extra TEXT;\n")
+        let (pipeline, config) = try Example.load(fs)
+        // "001_z_first.sql" < "1_a_second.sql" by scalar order of the whole name, even though "a" < "z".
+        let model = try pipeline.buildModel(config: config)
+        #expect(model.modelJSONText().contains("\"extra\""))
+    }
+
+    // kills: the flag is global (or taken from the first / last database) instead of per database
+    @Test(arguments: [("main", "other"), ("other", "main")])
+    func flagAppliesOnlyToItsOwnDatabase(flagged: String, unflagged: String) throws {
+        let config = Fixtures.duplicatePrefixConfig([
+            ("main", flagged == "main" ? "true" : nil),
+            ("other", flagged == "other" ? "true" : nil),
+        ])
+        let fs = Fixtures.duplicatePrefixFS(config: config, database: flagged)
+        // The unflagged database has its own colliding files.
+        fs.set("db/\(unflagged)/migrations/0001_a.sql", "CREATE TABLE u (id INTEGER PRIMARY KEY);\n")
+        fs.set("db/\(unflagged)/migrations/0001_b.sql", "CREATE TABLE v (id INTEGER PRIMARY KEY);\n")
+        let (pipeline, loaded) = try Example.load(fs)
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: loaded) })
+        #expect(TestSupport.codes(diagnostics) == [.migrationDuplicatePrefix])
+        #expect(diagnostics.errors.count == 1)
+    }
+
+    // kills: the pipeline path with the flag skips the byte-order versus numeric-order ambiguity check (9_ versus 10_)
+    @Test func orderAmbiguityStillFailsWithTheFlag() throws {
+        let fs = FakeFileSystem()
+        fs.set("driftless.yml", Fixtures.duplicatePrefixConfig([("main", "true")]))
+        fs.set("db/main/migrations/9_a.sql", "CREATE TABLE a (id INTEGER PRIMARY KEY);\n")
+        fs.set("db/main/migrations/10_b.sql", "CREATE TABLE b (id INTEGER PRIMARY KEY);\n")
+        let (pipeline, config) = try Example.load(fs)
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        #expect(TestSupport.codes(diagnostics).contains(.migrationOrderAmbiguous))
+    }
+
+    // kills: with the flag on, a SQL error in one of the colliding files is lost or not pinned to that file
+    @Test func migrationFailureNamesTheCollidingFile() throws {
+        let fs = Fixtures.duplicatePrefixFS(config: Fixtures.duplicatePrefixConfig([("main", "true")]))
+        fs.set("db/main/migrations/0001_b_alter.sql", "ALTER TABLE missing ADD COLUMN extra TEXT;\n")
+        let (pipeline, config) = try Example.load(fs)
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.buildModel(config: config) })
+        let error = try #require(diagnostics.errors.first { $0.code == .migrationFailed })
+        #expect(error.location?.file == "db/main/migrations/0001_b_alter.sql")
+    }
+
+    // kills: the flag on a drizzle database slips through loadConfig
+    @Test func loadConfigRejectsTheFlagOnDrizzleDatabase() throws {
+        let fs = FakeFileSystem()
+        fs.set("driftless.yml", """
+        version: 1
+        databases:
+          - name: d
+            drizzle:
+              export: d.sql
+            allowDuplicatePrefixes: true
+        outputs:
+          model: m.json
+
+        """)
+        let pipeline = Pipeline(fileSystem: fs)
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.loadConfig(at: TestSupport.path("driftless.yml")) })
+        #expect(TestSupport.codes(diagnostics) == [.configInvalidValue])
+        #expect(DriftlessExitCode.forDiagnostics(diagnostics) == .invalidConfig)
     }
 }

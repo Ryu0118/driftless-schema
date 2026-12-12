@@ -2,8 +2,10 @@ import SchemaCore
 @testable import SchemaFirestore
 import Testing
 
-private func wrap(_ body: String, database: String = "database") -> String {
-    "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{\(database)}/documents {\n\(body)\n  }\n}\n"
+private enum Fixtures {
+    fileprivate static func wrap(_ body: String, database: String = "database") -> String {
+        "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{\(database)}/documents {\n\(body)\n  }\n}\n"
+    }
 }
 
 struct RulesParserTests {
@@ -22,18 +24,18 @@ struct RulesParserTests {
           }
         }
         """
-        #expect(try parseRules(source) == specMatches)
+        #expect(try TestSupport.parseRules(source) == specMatches)
     }
 
     // kills: top-level match included in the result
     @Test func onlyTopLevelMatchYieldsNothing() throws {
-        #expect(try parseRules(wrap("")) == [])
+        #expect(try TestSupport.parseRules(Fixtures.wrap("")) == [])
     }
 
     // kills: wildcard name of the top-level match being significant
     @Test(arguments: ["database", "db", "x"])
     func anyDatabaseWildcardName(_ name: String) throws {
-        #expect(try parseRules(wrap("match /a/{b} { }", database: name)) == [match("a/{b}", line: 4)])
+        #expect(try TestSupport.parseRules(Fixtures.wrap("match /a/{b} { }", database: name)) == [TestSupport.match("a/{b}", line: 4)])
     }
 
     // kills: sibling matches merged / nested prefix not concatenated across 3 levels / duplicates deduplicated
@@ -47,23 +49,23 @@ struct RulesParserTests {
         match /a/{x} { }
         match /a/{x} { }
         """
-        let matches = try parseRules(wrap(body))
+        let matches = try TestSupport.parseRules(Fixtures.wrap(body))
         #expect(matches.map(\.segments) == [
-            segs("a/{x}"), segs("a/{x}/b/{y}"), segs("a/{x}/b/{y}/c/{z}"), segs("a/{x}"), segs("a/{x}"),
+            TestSupport.segs("a/{x}"), TestSupport.segs("a/{x}/b/{y}"), TestSupport.segs("a/{x}/b/{y}/c/{z}"), TestSupport.segs("a/{x}"), TestSupport.segs("a/{x}"),
         ])
         #expect(matches.map(\.line) == [4, 5, 6, 9, 10])
     }
 
     // kills: a path with several segments in one match split or truncated
     @Test func multiSegmentSinglePath() throws {
-        let matches = try parseRules(wrap("match /users/{u}/bookmarks/{b} { }"))
-        #expect(matches.map(\.segments) == [segs("users/{u}/bookmarks/{b}")])
+        let matches = try TestSupport.parseRules(Fixtures.wrap("match /users/{u}/bookmarks/{b} { }"))
+        #expect(matches.map(\.segments) == [TestSupport.segs("users/{u}/bookmarks/{b}")])
     }
 
     // kills: wildcard kinds confused; names dropped
     @Test func wildcardKinds() throws {
         let body = "match /{path=**}/bookmarks/{id} { }\nmatch /{document=**} { }\nmatch /config/global { }"
-        let matches = try parseRules(wrap(body))
+        let matches = try TestSupport.parseRules(Fixtures.wrap(body))
         #expect(matches.map(\.segments) == [
             [.recursiveWildcard("path"), .literal("bookmarks"), .wildcard("id")],
             [.recursiveWildcard("document")],
@@ -73,7 +75,7 @@ struct RulesParserTests {
 
     // kills: nested recursive wildcard inside nested match losing prefix
     @Test func recursiveWildcardUnderNestedMatch() throws {
-        let matches = try parseRules(wrap("match /users/{u} {\n match /{rest=**} { }\n}"))
+        let matches = try TestSupport.parseRules(Fixtures.wrap("match /users/{u} {\n match /{rest=**} { }\n}"))
         #expect(matches.last?.segments == [.literal("users"), .wildcard("u"), .recursiveWildcard("rest")])
     }
 
@@ -86,8 +88,8 @@ struct RulesParserTests {
           /* } */
         }
         """
-        let matches = try parseRules(wrap(body))
-        #expect(matches.map(\.segments) == [segs("real/{id}")])
+        let matches = try TestSupport.parseRules(Fixtures.wrap(body))
+        #expect(matches.map(\.segments) == [TestSupport.segs("real/{id}")])
     }
 
     // kills: braces inside strings counted (double, single, escaped quote)
@@ -101,8 +103,8 @@ struct RulesParserTests {
         }
         match /c/{z} { }
         """
-        let matches = try parseRules(wrap(body))
-        #expect(matches.map(\.segments) == [segs("a/{x}"), segs("a/{x}/b/{y}"), segs("c/{z}")])
+        let matches = try TestSupport.parseRules(Fixtures.wrap(body))
+        #expect(matches.map(\.segments) == [TestSupport.segs("a/{x}"), TestSupport.segs("a/{x}/b/{y}"), TestSupport.segs("c/{z}")])
     }
 
     // kills: function blocks (with nested braces) breaking the walk; match text in strings treated as match
@@ -116,8 +118,8 @@ struct RulesParserTests {
           allow read: if isOwner(userId);
         }
         """
-        let matches = try parseRules(wrap(body))
-        #expect(matches.map(\.segments) == [segs("users/{userId}")])
+        let matches = try TestSupport.parseRules(Fixtures.wrap(body))
+        #expect(matches.map(\.segments) == [TestSupport.segs("users/{userId}")])
     }
 
     // kills: line counting off by one, ignoring block comments spanning lines, CRLF double counting
@@ -136,7 +138,7 @@ struct RulesParserTests {
             "  }",
             "}",
         ]
-        let matches = try parseRules(lines.joined(separator: eol) + eol)
+        let matches = try TestSupport.parseRules(lines.joined(separator: eol) + eol)
         #expect(matches.map(\.line) == [7, 9])
     }
 
@@ -148,14 +150,14 @@ struct RulesParserTests {
         "service cloud.firestore {\n}\n",
     ])
     func missingServiceOrTopLevelMatchIsSyntaxError(_ source: String) throws {
-        #expect(try rulesErrorCode(source) == .rulesSyntaxError)
+        #expect(try TestSupport.rulesErrorCode(source) == .rulesSyntaxError)
     }
 
     // kills: top-level match other than /databases/{x}/documents accepted
     @Test(arguments: ["/documents", "/databases/{d}/docs", "/databases/default/documents", "/x/{d}/documents"])
     func wrongTopLevelMatchIsSyntaxError(_ path: String) throws {
         let source = "rules_version = '2';\nservice cloud.firestore {\n  match \(path) {\n  }\n}\n"
-        #expect(try rulesErrorCode(source) == .rulesSyntaxError)
+        #expect(try TestSupport.rulesErrorCode(source) == .rulesSyntaxError)
     }
 
     // kills: unbalanced braces accepted
@@ -165,18 +167,18 @@ struct RulesParserTests {
         "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{d}/documents {\n",
     ])
     func unbalancedBracesAreSyntaxErrors(_ source: String) throws {
-        #expect(try rulesErrorCode(source) == .rulesSyntaxError)
+        #expect(try TestSupport.rulesErrorCode(source) == .rulesSyntaxError)
     }
 
     // kills: a brace only closed inside a string/comment counted as balanced
     @Test func braceClosedOnlyInsideStringIsUnbalanced() throws {
         let source = "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{d}/documents {\n  // }\n  \"}\"\n}\n"
-        #expect(try rulesErrorCode(source) == .rulesSyntaxError)
+        #expect(try TestSupport.rulesErrorCode(source) == .rulesSyntaxError)
     }
 
     // kills: nondeterminism
     @Test func parsingIsIdempotent() throws {
-        let source = wrap("match /a/{x} { match /b/{y} { } }")
-        #expect(try parseRules(source) == parseRules(source))
+        let source = Fixtures.wrap("match /a/{x} { match /b/{y} { } }")
+        #expect(try TestSupport.parseRules(source) == TestSupport.parseRules(source))
     }
 }

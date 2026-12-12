@@ -15,11 +15,14 @@ public struct SQLiteDatabaseConfig: Sendable, Hashable {
     public var name: String
     /// Where the schema comes from.
     public var source: SQLiteSource
+    /// Whether migration files may share a numeric prefix (SPEC section 4.1). Only meaningful for `.migrations`.
+    public var allowDuplicatePrefixes: Bool
 
     /// Creates a database entry.
-    public init(name: String, source: SQLiteSource) {
+    public init(name: String, source: SQLiteSource, allowDuplicatePrefixes: Bool = false) {
         self.name = name
         self.source = source
+        self.allowDuplicatePrefixes = allowDuplicatePrefixes
     }
 }
 

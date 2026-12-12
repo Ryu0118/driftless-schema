@@ -1,30 +1,32 @@
 import SchemaCore
 import Testing
 
-private func db(_ name: String, tables: [SQLTable] = [], views: [SQLView] = [], triggers: [SQLTrigger] = []) -> SQLDatabase {
-    SQLDatabase(name: name, tables: tables, views: views, triggers: triggers)
-}
+private enum Fixtures {
+    fileprivate static func db(_ name: String, tables: [SQLTable] = [], views: [SQLView] = [], triggers: [SQLTrigger] = []) -> SQLDatabase {
+        SQLDatabase(name: name, tables: tables, views: views, triggers: triggers)
+    }
 
-private func table(_ name: String, columns: [SQLColumn] = [], indexes: [SQLIndex] = []) -> SQLTable {
-    SQLTable(name: name, columns: columns, indexes: indexes)
+    fileprivate static func table(_ name: String, columns: [SQLColumn] = [], indexes: [SQLIndex] = []) -> SQLTable {
+        SQLTable(name: name, columns: columns, indexes: indexes)
+    }
 }
 
 struct SchemaModelTests {
     // kills: any byte of the SPEC worked example differing (key order, indent, null handling, relation order)
     @Test func specExampleBytesFromCanonicalInputOrder() {
-        #expect(specExampleModel(reversed: false).modelJSONText() == SpecExample.modelJSON)
+        #expect(TestSupport.specExampleModel(reversed: false).modelJSONText() == SpecExample.modelJSON)
     }
 
     // kills: input order of tables / fields / collections / relations leaking into the output
     @Test func specExampleBytesFromReversedInputOrder() {
-        let reversed = specExampleModel(reversed: true)
+        let reversed = TestSupport.specExampleModel(reversed: true)
         #expect(reversed.modelJSONText() == SpecExample.modelJSON)
-        #expect(reversed == specExampleModel(reversed: false))
+        #expect(reversed == TestSupport.specExampleModel(reversed: false))
     }
 
     // kills: non-idempotent output, modelJSONText differing from canonicalJSON.serialized()
     @Test func serializationIsRepeatableAndConsistent() {
-        let model = specExampleModel(reversed: true)
+        let model = TestSupport.specExampleModel(reversed: true)
         #expect(model.modelJSONText() == model.modelJSONText())
         #expect(model.modelJSONText() == model.canonicalJSON.serialized())
         let text = model.modelJSONText()
@@ -51,7 +53,7 @@ struct SchemaModelTests {
 
     // kills: empty Firestore tree collapsing to null; database with zero tables dropping keys
     @Test func emptyFirestoreAndEmptyDatabase() {
-        let model = SchemaModel(databases: [db("main")], firestore: FirestoreSchema(collections: []), relations: [])
+        let model = SchemaModel(databases: [Fixtures.db("main")], firestore: FirestoreSchema(collections: []), relations: [])
         let expected = [
             "{",
             "  \"databases\": [",
@@ -77,11 +79,11 @@ struct SchemaModelTests {
         let names = ["b", "B", "a", "\u{E9}", "\u{212B}", "\u{C6}", "\u{1F600}", "\u{FF5E}", "_x"]
         let expected = ["B", "_x", "a", "b", "\u{C6}", "\u{E9}", "\u{212B}", "\u{FF5E}", "\u{1F600}"]
         let model = SchemaModel(
-            databases: names.map { db($0) },
+            databases: names.map { Fixtures.db($0) },
             firestore: nil, relations: []
         )
         #expect(model.databases.map(\.name) == expected)
-        let tableModel = SchemaModel(databases: [db("main", tables: names.map { table($0) })], firestore: nil, relations: [])
+        let tableModel = SchemaModel(databases: [Fixtures.db("main", tables: names.map { Fixtures.table($0) })], firestore: nil, relations: [])
         #expect(tableModel.databases[0].tables.map(\.name) == expected)
         // emitted order matches stored order
         let text = tableModel.modelJSONText()
@@ -97,16 +99,16 @@ struct SchemaModelTests {
 
     // kills: columns / index keys sorted alphabetically (source order must be kept); indexes / views / triggers left unsorted
     @Test func onlyColumnsAndIndexKeysKeepSourceOrder() {
-        let t = table(
+        let t = Fixtures.table(
             "t",
-            columns: [col("z"), col("a"), col("m")],
+            columns: [TestSupport.col("z"), TestSupport.col("a"), TestSupport.col("m")],
             indexes: [
                 SQLIndex(name: "ix_b", unique: false, origin: .createIndex, columns: ["z", "a"]),
                 SQLIndex(name: "ix_a", unique: true, origin: .unique, columns: ["m", "<expression>", "a"]),
             ]
         )
         let model = SchemaModel(
-            databases: [db(
+            databases: [Fixtures.db(
                 "main", tables: [t],
                 views: [SQLView(name: "v2", columns: ["z", "a"]), SQLView(name: "v1", columns: [])],
                 triggers: [SQLTrigger(name: "t2", table: "t"), SQLTrigger(name: "t1", table: "t")]
@@ -146,9 +148,9 @@ struct SchemaModelTests {
 
     // kills: relations stored unsorted
     @Test func relationsAreStoredSorted() {
-        let r1 = Relation(from: sqlEnd("main", "a", ["x"]), to: sqlEnd("main", "b", ["id"]), origin: .foreignKey)
-        let r2 = Relation(from: sqlEnd("main", "b", ["x"]), to: sqlEnd("main", "a", ["id"]), origin: .declared)
-        let r3 = Relation(from: fsEnd("a"), to: sqlEnd("main", "a", ["id"]), origin: .mirror)
+        let r1 = Relation(from: TestSupport.sqlEnd("main", "a", ["x"]), to: TestSupport.sqlEnd("main", "b", ["id"]), origin: .foreignKey)
+        let r2 = Relation(from: TestSupport.sqlEnd("main", "b", ["x"]), to: TestSupport.sqlEnd("main", "a", ["id"]), origin: .declared)
+        let r3 = Relation(from: TestSupport.fsEnd("a"), to: TestSupport.sqlEnd("main", "a", ["id"]), origin: .mirror)
         let model = SchemaModel(databases: [], firestore: nil, relations: [r3, r2, r1])
         #expect(model.relations == [r1, r2, r3])
     }
@@ -158,7 +160,7 @@ struct SchemaModelTests {
         let weird = "we\"ird\\na/\u{E9}\u{30C7}\n"
         let field = FirestoreField(name: "f", description: "multi\nline */ and `ticks`")
         let model = SchemaModel(
-            databases: [db("main", tables: [table(weird, columns: [col("c\"d")])])],
+            databases: [Fixtures.db("main", tables: [Fixtures.table(weird, columns: [TestSupport.col("c\"d")])])],
             firestore: FirestoreSchema(collections: [
                 FirestoreCollection(name: "c", access: .server, documentID: FirestoreDocumentID(name: "id"), fields: [field]),
             ]),
@@ -176,7 +178,7 @@ struct SchemaModelTests {
     ])
     func generationText(generation: SQLColumnGeneration, text: String) {
         let c = SQLColumn(name: "c", declaredType: "", generation: generation)
-        let model = SchemaModel(databases: [db("main", tables: [table("t", columns: [c])])], firestore: nil, relations: [])
+        let model = SchemaModel(databases: [Fixtures.db("main", tables: [Fixtures.table("t", columns: [c])])], firestore: nil, relations: [])
         #expect(model.modelJSONText().contains("\"generation\": \"\(text)\""))
         #expect(model.modelJSONText().contains("\"declaredType\": \"\""))
     }
@@ -192,7 +194,7 @@ struct SchemaModelTests {
                 SQLIndex(name: "i3", unique: true, origin: .primaryKey, columns: ["c"]),
             ]
         )
-        let text = SchemaModel(databases: [db("main", tables: [t])], firestore: nil, relations: []).modelJSONText()
+        let text = SchemaModel(databases: [Fixtures.db("main", tables: [t])], firestore: nil, relations: []).modelJSONText()
         for fragment in [
             "\"kind\": \"virtual\"", "\"strict\": true", "\"withoutRowid\": true",
             "\"defaultValue\": \"'x'\"", "\"notNull\": true", "\"primaryKeyPosition\": 2",
@@ -227,7 +229,7 @@ struct SchemaModelTests {
 
     // kills: a relation field of a Firestore endpoint with nil field omitted instead of null
     @Test func firestoreEndpointAlwaysHasFieldKey() {
-        let r = Relation(from: fsEnd("users"), to: sqlEnd("main", "users", ["id"]), origin: .mirror)
+        let r = Relation(from: TestSupport.fsEnd("users"), to: TestSupport.sqlEnd("main", "users", ["id"]), origin: .mirror)
         let text = SchemaModel(databases: [], firestore: nil, relations: [r]).modelJSONText()
         #expect(text.contains("\"field\": null"))
         #expect(text.contains("\"onDelete\": null"))

@@ -9,25 +9,7 @@ public enum IdentifierNaming {
     public static func words(_ raw: String) -> [String] {
         var result: [String] = []
         for chunk in raw.split(whereSeparator: { separators.contains($0) }) {
-            let characters = Array(chunk)
-            var current = ""
-            for index in characters.indices {
-                let character = characters[index]
-                if index > 0, character.isUppercase {
-                    let previous = characters[index - 1]
-                    let next = index + 1 < characters.count ? characters[index + 1] : nil
-                    let caseBoundary = previous.isLowercase || previous.isNumber
-                    let acronymEnd = previous.isUppercase && (next?.isLowercase ?? false)
-                    if caseBoundary || acronymEnd, !current.isEmpty {
-                        result.append(current.lowercased())
-                        current = ""
-                    }
-                }
-                current.append(character)
-            }
-            if !current.isEmpty {
-                result.append(current.lowercased())
-            }
+            result += splitChunk(Array(chunk))
         }
         return result
     }
@@ -57,8 +39,6 @@ public enum IdentifierNaming {
 
     // MARK: Helpers shared with the emitters
 
-    private static let separators: Set<Character> = ["_", "-", ".", " "]
-
     /// lowerCamelCase without keyword quoting; `""` when `raw` has no words.
     static func lowerCamel(_ raw: String) -> String {
         let parts = words(raw)
@@ -66,20 +46,6 @@ public enum IdentifierNaming {
             return ""
         }
         return prefixLeadingDigit(first + parts.dropFirst().map(capitalized).joined())
-    }
-
-    private static func capitalized(_ word: String) -> String {
-        guard let first = word.first else {
-            return word
-        }
-        return first.uppercased() + word.dropFirst()
-    }
-
-    private static func prefixLeadingDigit(_ name: String) -> String {
-        guard let first = name.first, first.isNumber else {
-            return name
-        }
-        return "_" + name
     }
 
     /// Swift keywords that are back-quoted when used as member names.
@@ -132,16 +98,65 @@ public enum IdentifierNaming {
             case "\n": result += "\\n"
             case "\r": result += "\\r"
             case "\t": result += "\\t"
-            default:
-                if scalar.value < 0x20 {
-                    let hex = String(scalar.value, radix: 16)
-                    result += "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
-                } else {
-                    result.unicodeScalars.append(scalar)
-                }
+            default: appendJSONScalar(scalar, to: &result)
             }
         }
         return result + "\""
+    }
+
+    private static let separators: Set<Character> = ["_", "-", ".", " "]
+
+    /// Splits one separator-free chunk into lowercased words at case and acronym boundaries.
+    private static func splitChunk(_ characters: [Character]) -> [String] {
+        var words: [String] = []
+        var current = ""
+        for index in characters.indices {
+            if startsNewWord(characters, at: index), !current.isEmpty {
+                words.append(current.lowercased())
+                current = ""
+            }
+            current.append(characters[index])
+        }
+        if !current.isEmpty {
+            words.append(current.lowercased())
+        }
+        return words
+    }
+
+    /// Whether the character at `index` begins a new word: a lower->upper boundary or the end of an acronym.
+    private static func startsNewWord(_ characters: [Character], at index: Int) -> Bool {
+        guard index > 0, characters[index].isUppercase else {
+            return false
+        }
+        let previous = characters[index - 1]
+        let next = index + 1 < characters.count ? characters[index + 1] : nil
+        let caseBoundary = previous.isLowercase || previous.isNumber
+        let acronymEnd = previous.isUppercase && (next?.isLowercase ?? false)
+        return caseBoundary || acronymEnd
+    }
+
+    private static func capitalized(_ word: String) -> String {
+        guard let first = word.first else {
+            return word
+        }
+        return first.uppercased() + word.dropFirst()
+    }
+
+    private static func prefixLeadingDigit(_ name: String) -> String {
+        guard let first = name.first, first.isNumber else {
+            return name
+        }
+        return "_" + name
+    }
+
+    /// Appends a scalar that needs no named escape: control characters become `\uXXXX`.
+    private static func appendJSONScalar(_ scalar: Unicode.Scalar, to result: inout String) {
+        if scalar.value < 0x20 {
+            let hex = String(scalar.value, radix: 16)
+            result += "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
+        } else {
+            result.unicodeScalars.append(scalar)
+        }
     }
 }
 
@@ -198,7 +213,7 @@ private struct CollectionNode {
         var flattened: [String] = []
         Self.flatten(collection.fields, prefix: nil, into: &flattened)
         name = collection.name
-        descriptionLines = normalizedDescription(collection.description)
+        descriptionLines = Self.normalizedDescription(collection.description)
         path = ownPath
         fields = ScalarOrder.sorted(flattened)
         subcollections = collection.collections
@@ -212,6 +227,25 @@ private struct CollectionNode {
             result.append(dotted)
             flatten(field.fields, prefix: dotted, into: &result)
         }
+    }
+
+    /// Splits a description into lines: CRLF / CR become LF, trailing whitespace is dropped, and
+    /// leading / trailing blank lines are removed.
+    private static func normalizedDescription(_ text: String?) -> [String] {
+        guard let text else {
+            return []
+        }
+        let unified = text.replacingAll("\r\n", with: "\n").replacingAll("\r", with: "\n")
+        var lines = unified.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+            String(line.reversed().drop(while: { $0 == " " || $0 == "\t" }).reversed())
+        }
+        while lines.first?.isEmpty == true {
+            lines.removeFirst()
+        }
+        while lines.last?.isEmpty == true {
+            lines.removeLast()
+        }
+        return lines
     }
 
     /// `users/{userId}/bookmarks/{bookmarkId}`.
@@ -275,25 +309,6 @@ private struct AccessorTree {
     }
 }
 
-/// Splits a description into lines: CRLF / CR become LF, trailing whitespace is dropped, and
-/// leading / trailing blank lines are removed.
-private func normalizedDescription(_ text: String?) -> [String] {
-    guard let text else {
-        return []
-    }
-    let unified = text.replacingAll("\r\n", with: "\n").replacingAll("\r", with: "\n")
-    var lines = unified.split(separator: "\n", omittingEmptySubsequences: false).map { line in
-        String(line.reversed().drop(while: { $0 == " " || $0 == "\t" }).reversed())
-    }
-    while lines.first?.isEmpty == true {
-        lines.removeFirst()
-    }
-    while lines.last?.isEmpty == true {
-        lines.removeLast()
-    }
-    return lines
-}
-
 private extension String {
     /// Literal replacement without Foundation.
     func replacingAll(_ target: String, with replacement: String) -> String {
@@ -333,19 +348,28 @@ private struct NameIssues {
         }
         for identifier in ScalarOrder.sorted(groups.keys) {
             let raws = ScalarOrder.sorted(groups[identifier] ?? [])
-            let quoted = raws.map { "'\($0)'" }.joined(separator: ", ")
-            if reserved.contains(identifier) {
-                errors.append(DriftlessError(
-                    code: .identifierCollision,
-                    message: "\(quoted) in \(scope) maps to the reserved member '\(identifier)'"
-                ))
-            } else if raws.count > 1 {
-                errors.append(DriftlessError(
-                    code: .identifierCollision,
-                    message: "\(quoted) in \(scope) map to the same identifier '\(identifier)'"
-                ))
+            if let error = Self.collisionError(identifier: identifier, raws: raws, reserved: reserved, scope: scope) {
+                errors.append(error)
             }
         }
+    }
+
+    /// The collision diagnostic for one identifier within a scope, or `nil` when it is unique and not reserved.
+    private static func collisionError(identifier: String, raws: [String], reserved: [String], scope: String) -> DriftlessError? {
+        let quoted = raws.map { "'\($0)'" }.joined(separator: ", ")
+        if reserved.contains(identifier) {
+            return DriftlessError(
+                code: .identifierCollision,
+                message: "\(quoted) in \(scope) maps to the reserved member '\(identifier)'"
+            )
+        }
+        if raws.count > 1 {
+            return DriftlessError(
+                code: .identifierCollision,
+                message: "\(quoted) in \(scope) map to the same identifier '\(identifier)'"
+            )
+        }
+        return nil
     }
 }
 
@@ -424,10 +448,10 @@ private struct SwiftWriter {
         out.line("/// Path: `\(collection.documentPathPattern)`")
         out.line("\(access)enum \(enumName) {")
         out.level += 1
-        out.line("\(access)static let collection = \(swiftString(collection.name))")
+        out.line("\(access)static let collection = \(SwiftLiteral.string(collection.name))")
         let parameters = pathParameters(collection)
         if collection.path.count == 1 {
-            out.line("\(access)static let collectionPath = \(swiftString(collection.name))")
+            out.line("\(access)static let collectionPath = \(SwiftLiteral.string(collection.name))")
         } else {
             out.blank()
             out.line("\(access)static func collectionPath(\(signature(parameters.dropLast()))) -> String {")
@@ -451,7 +475,7 @@ private struct SwiftWriter {
             for field in collection.fields {
                 let member = memberName(field, kind: "field '\(field)' of collection '\(collection.label)'")
                 fieldEntries.append(member.entry)
-                out.line("\(access)static let \(member.spelling) = \(swiftString(field))")
+                out.line("\(access)static let \(member.spelling) = \(SwiftLiteral.string(field))")
             }
             out.level -= 1
             out.line("}")
@@ -482,43 +506,53 @@ private struct SwiftWriter {
             if databaseIndex > 0 {
                 out.blank()
             }
-            let databaseName = typeName(database.name, kind: "database '\(database.name)'")
-            databaseEntries.append(databaseName.entry)
-            out.line("\(access)enum \(databaseName.spelling) {")
-            out.level += 1
-            var tableEntries: [ScopeEntry?] = []
-            for (tableIndex, table) in database.tables.enumerated() {
-                if tableIndex > 0 {
-                    out.blank()
-                }
-                let qualified = "\(database.name).\(table.name)"
-                let tableName = typeName(table.name, kind: "table '\(qualified)'")
-                tableEntries.append(tableName.entry)
-                out.line("\(access)enum \(tableName.spelling) {")
-                out.level += 1
-                out.line("\(access)static let table = \(swiftString(table.name))")
-                out.blank()
-                out.line("\(access)enum Column {")
-                out.level += 1
-                var columnEntries: [ScopeEntry?] = []
-                for column in table.columns {
-                    let member = memberName(column, kind: "column '\(qualified).\(column)'")
-                    columnEntries.append(member.entry)
-                    out.line("\(access)static let \(member.spelling) = \(swiftString(column))")
-                }
-                issues.checkScope(columnEntries, reserved: [], scope: "the columns of table '\(qualified)'")
-                out.level -= 1
-                out.line("}")
-                out.level -= 1
-                out.line("}")
-            }
-            issues.checkScope(tableEntries, reserved: [], scope: "database '\(database.name)'")
-            out.level -= 1
-            out.line("}")
+            databaseEntries.append(databaseBlock(database))
         }
         issues.checkScope(databaseEntries, reserved: [], scope: "'SQL'")
         out.level -= 1
         out.line("}")
+    }
+
+    /// Emits one database enum and returns its scope entry.
+    private mutating func databaseBlock(_ database: DatabaseNode) -> ScopeEntry? {
+        let databaseName = typeName(database.name, kind: "database '\(database.name)'")
+        out.line("\(access)enum \(databaseName.spelling) {")
+        out.level += 1
+        var tableEntries: [ScopeEntry?] = []
+        for (tableIndex, table) in database.tables.enumerated() {
+            if tableIndex > 0 {
+                out.blank()
+            }
+            tableEntries.append(tableBlock(table, databaseName: database.name))
+        }
+        issues.checkScope(tableEntries, reserved: [], scope: "database '\(database.name)'")
+        out.level -= 1
+        out.line("}")
+        return databaseName.entry
+    }
+
+    /// Emits one table enum with its `Column` enum and returns the table's scope entry.
+    private mutating func tableBlock(_ table: TableNode, databaseName: String) -> ScopeEntry? {
+        let qualified = "\(databaseName).\(table.name)"
+        let tableName = typeName(table.name, kind: "table '\(qualified)'")
+        out.line("\(access)enum \(tableName.spelling) {")
+        out.level += 1
+        out.line("\(access)static let table = \(SwiftLiteral.string(table.name))")
+        out.blank()
+        out.line("\(access)enum Column {")
+        out.level += 1
+        var columnEntries: [ScopeEntry?] = []
+        for column in table.columns {
+            let member = memberName(column, kind: "column '\(qualified).\(column)'")
+            columnEntries.append(member.entry)
+            out.line("\(access)static let \(member.spelling) = \(SwiftLiteral.string(column))")
+        }
+        issues.checkScope(columnEntries, reserved: [], scope: "the columns of table '\(qualified)'")
+        out.level -= 1
+        out.line("}")
+        out.level -= 1
+        out.line("}")
+        return tableName.entry
     }
 
     /// A type name and its scope entry; the entry is `nil` (and an error recorded) when the name is invalid.
@@ -569,7 +603,7 @@ private struct SwiftWriter {
     private func interpolatedPath(_ path: [PathStep], parameters: [String], includeLastDocument: Bool) -> String {
         var segments: [String] = []
         for (index, step) in path.enumerated() {
-            segments.append(swiftStringContent(step.collection))
+            segments.append(SwiftLiteral.content(step.collection))
             if index < path.count - 1 || includeLastDocument {
                 segments.append("\\(\(parameters[index]))")
             }
@@ -578,26 +612,32 @@ private struct SwiftWriter {
     }
 }
 
-/// A Swift string literal: escapes `\`, `"`, and control characters as `\u{...}`.
-private func swiftString(_ text: String) -> String {
-    "\"" + swiftStringContent(text) + "\""
-}
+/// Swift string literal spelling.
+private enum SwiftLiteral {
+    /// A Swift string literal: escapes `\`, `"`, and control characters as `\u{...}`.
+    static func string(_ text: String) -> String {
+        "\"" + content(text) + "\""
+    }
 
-private func swiftStringContent(_ text: String) -> String {
-    var result = ""
-    for scalar in text.unicodeScalars {
-        switch scalar {
-        case "\\": result += "\\\\"
-        case "\"": result += "\\\""
-        default:
-            if scalar.properties.generalCategory == .control {
-                result += "\\u{" + String(scalar.value, radix: 16) + "}"
-            } else {
-                result.unicodeScalars.append(scalar)
+    static func content(_ text: String) -> String {
+        var result = ""
+        for scalar in text.unicodeScalars {
+            switch scalar {
+            case "\\": result += "\\\\"
+            case "\"": result += "\\\""
+            default: appendScalar(scalar, to: &result)
             }
         }
+        return result
     }
-    return result
+
+    private static func appendScalar(_ scalar: Unicode.Scalar, to result: inout String) {
+        if scalar.properties.generalCategory == .control {
+            result += "\\u{" + String(scalar.value, radix: 16) + "}"
+        } else {
+            result.unicodeScalars.append(scalar)
+        }
+    }
 }
 
 // MARK: - TypeScript
@@ -688,39 +728,49 @@ private struct TypeScriptWriter {
         out.level += 1
         var databaseEntries: [ScopeEntry?] = []
         for database in databases {
-            let databaseKey = propertyKey(database.name, kind: "database '\(database.name)'")
-            databaseEntries.append(databaseKey.entry)
-            out.line("\(databaseKey.spelling): {")
-            out.level += 1
-            var tableEntries: [ScopeEntry?] = []
-            for table in database.tables {
-                let qualified = "\(database.name).\(table.name)"
-                let tableKey = propertyKey(table.name, kind: "table '\(qualified)'")
-                tableEntries.append(tableKey.entry)
-                out.line("\(tableKey.spelling): {")
-                out.level += 1
-                out.line("table: \(IdentifierNaming.jsonString(table.name)),")
-                out.line("column: {")
-                out.level += 1
-                var columnEntries: [ScopeEntry?] = []
-                for column in table.columns {
-                    let columnKey = propertyKey(column, kind: "column '\(qualified).\(column)'")
-                    columnEntries.append(columnKey.entry)
-                    out.line("\(columnKey.spelling): \(IdentifierNaming.jsonString(column)),")
-                }
-                issues.checkScope(columnEntries, reserved: [], scope: "the columns of table '\(qualified)'")
-                out.level -= 1
-                out.line("},")
-                out.level -= 1
-                out.line("},")
-            }
-            issues.checkScope(tableEntries, reserved: [], scope: "database '\(database.name)'")
-            out.level -= 1
-            out.line("},")
+            databaseEntries.append(databaseBlock(database))
         }
         issues.checkScope(databaseEntries, reserved: [], scope: "'sql'")
         out.level -= 1
         out.line("},")
+    }
+
+    /// Emits one database object and returns its scope entry.
+    private mutating func databaseBlock(_ database: DatabaseNode) -> ScopeEntry? {
+        let databaseKey = propertyKey(database.name, kind: "database '\(database.name)'")
+        out.line("\(databaseKey.spelling): {")
+        out.level += 1
+        var tableEntries: [ScopeEntry?] = []
+        for table in database.tables {
+            tableEntries.append(tableBlock(table, databaseName: database.name))
+        }
+        issues.checkScope(tableEntries, reserved: [], scope: "database '\(database.name)'")
+        out.level -= 1
+        out.line("},")
+        return databaseKey.entry
+    }
+
+    /// Emits one table object with its `column` object and returns the table's scope entry.
+    private mutating func tableBlock(_ table: TableNode, databaseName: String) -> ScopeEntry? {
+        let qualified = "\(databaseName).\(table.name)"
+        let tableKey = propertyKey(table.name, kind: "table '\(qualified)'")
+        out.line("\(tableKey.spelling): {")
+        out.level += 1
+        out.line("table: \(IdentifierNaming.jsonString(table.name)),")
+        out.line("column: {")
+        out.level += 1
+        var columnEntries: [ScopeEntry?] = []
+        for column in table.columns {
+            let columnKey = propertyKey(column, kind: "column '\(qualified).\(column)'")
+            columnEntries.append(columnKey.entry)
+            out.line("\(columnKey.spelling): \(IdentifierNaming.jsonString(column)),")
+        }
+        issues.checkScope(columnEntries, reserved: [], scope: "the columns of table '\(qualified)'")
+        out.level -= 1
+        out.line("},")
+        out.level -= 1
+        out.line("},")
+        return tableKey.entry
     }
 
     /// A property key spelling and its scope entry; `nil` entry (and an error) when the name has no words.

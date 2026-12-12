@@ -42,7 +42,12 @@ struct ModelBuilder {
     private func derive(_ database: SQLiteDatabaseConfig, collector: inout DiagnosticCollector) -> DerivedDatabase? {
         let migrations: MigrationSet? = switch database.source {
         case let .migrations(directory):
-            migrationSet(named: database.name, in: directory, collector: &collector)
+            migrationSet(
+                named: database.name,
+                in: directory,
+                allowDuplicatePrefixes: database.allowDuplicatePrefixes,
+                collector: &collector
+            )
         case let .drizzleExport(file, _, _):
             readText(at: file, collector: &collector).map { text in
                 DrizzleExport(database: database.name, path: file, sql: text).migrationSet()
@@ -57,7 +62,12 @@ struct ModelBuilder {
     }
 
     /// Reads the `.sql` files of `directory` (other files are never opened) and orders them.
-    private func migrationSet(named name: String, in directory: ProjectPath, collector: inout DiagnosticCollector) -> MigrationSet? {
+    private func migrationSet(
+        named name: String,
+        in directory: ProjectPath,
+        allowDuplicatePrefixes: Bool,
+        collector: inout DiagnosticCollector
+    ) -> MigrationSet? {
         let listed = collector.run { () throws(DriftlessError) in
             try fileSystem.listFiles(in: directory)
         }
@@ -78,7 +88,7 @@ struct ModelBuilder {
             return nil
         }
         return collector.run { () throws(DriftlessError) in
-            try MigrationOrdering.order(files, database: name, origin: directory)
+            try MigrationOrdering.order(files, database: name, origin: directory, allowDuplicatePrefixes: allowDuplicatePrefixes)
         }
     }
 
