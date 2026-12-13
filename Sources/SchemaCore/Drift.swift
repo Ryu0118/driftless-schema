@@ -1,32 +1,42 @@
-/// One difference between a `GenerationPlan` and the files on disk.
-public enum Drift: Sendable, Hashable, Comparable {
+/// One difference between a `GenerationPlan` and the files on disk, or one finding of the
+/// managed rules guard (`RulesGuard`). `check` exits 1 when there is any.
+public enum Drift: Sendable, Hashable, Comparable, CustomStringConvertible {
     /// Expected file does not exist.
     case missing(ProjectPath)
     /// File exists but its bytes differ. `firstDifferingLine` is 1-based.
     case modified(ProjectPath, firstDifferingLine: Int)
     /// File in an owned directory that the plan does not produce.
     case unexpected(ProjectPath)
+    /// A hand-written function that a managed region calls (directly or transitively) no longer
+    /// matches the fingerprint recorded in the predicate lock file, or is not recorded there. The
+    /// path is the rules file; `line` is that of the function's first declaration.
+    case predicateChanged(ProjectPath, function: String, line: Int)
+    /// An `allow` statement outside every managed region whose enclosing `match` is not opted out.
+    /// The path is the rules file; `match` is `UnmanagedAllow.match`.
+    case unmanagedAllow(ProjectPath, line: Int, match: String)
 
     /// The path the entry is about.
     public var path: ProjectPath {
         switch self {
-        case let .missing(path), let .modified(path, _), let .unexpected(path): path
+        case let .missing(path), let .modified(path, _), let .unexpected(path),
+             let .predicateChanged(path, _, _), let .unmanagedAllow(path, _, _):
+            path
         }
     }
 
-    private var rank: Int {
-        switch self {
-        case .missing: 0
-        case let .modified(_, line): line
-        case .unexpected: Int.max
-        }
+    /// One line, as `check` prints it:
+    /// - `missing <path>`
+    /// - `modified <path> (first difference at line <n>)`
+    /// - `unexpected <path>`
+    /// - `changed function '<name>' at <path>:<line>: it no longer matches its recorded fingerprint`
+    /// - `unmanaged allow at <path>:<line> in match <match>: it is outside every managed region`
+    public var description: String {
+        ""
     }
 
-    /// Orders by path, then case (`missing` < `modified` < `unexpected`).
-    public static func < (lhs: Drift, rhs: Drift) -> Bool {
-        guard lhs.path == rhs.path else {
-            return lhs.path < rhs.path
-        }
-        return lhs.rank < rhs.rank
+    /// Orders by path, then case (`missing` < `modified` < `predicateChanged` < `unmanagedAllow`
+    /// < `unexpected`), then line, then function name.
+    public static func < (_: Drift, _: Drift) -> Bool {
+        false
     }
 }

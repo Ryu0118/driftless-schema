@@ -21,6 +21,8 @@ struct PlanWriter {
                 collector.run { () throws(DriftlessError) in
                     try fileSystem.removeFile(at: path)
                 }
+            case .predicateChanged, .unmanagedAllow:
+                continue
             }
         }
         try collector.throwIfFailed()

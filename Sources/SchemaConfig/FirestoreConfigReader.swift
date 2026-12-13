@@ -5,7 +5,7 @@ import SchemaCore
 enum FirestoreConfigReader {
     /// Returns the section, or `nil` when any of its values is invalid (already reported).
     static func read(_ node: Node, reader: inout YAMLReader) -> FirestoreConfig? {
-        let keys = ["schema", "rules", "allowCatchAll", "manageRules"]
+        let keys = ["schema", "rules", "allowCatchAll", "manageRules", "rulesUnmanagedPaths"]
         guard let section = reader.mapping(node, allowed: keys, required: ["schema"], what: "firestore") else {
             return nil
         }

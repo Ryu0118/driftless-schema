@@ -37,6 +37,8 @@ struct Session {
                 print("wrote \(path)")
             case let .unexpected(path):
                 print("removed \(path)")
+            case .predicateChanged, .unmanagedAllow:
+                continue
             }
         }
     }
@@ -58,6 +60,8 @@ struct Session {
                 print("modified \(path) (first difference at line \(line))")
             case let .unexpected(path):
                 print("unexpected \(path)")
+            case .predicateChanged, .unmanagedAllow:
+                print(entry.description)
             }
         }
         print("run 'driftless generate' and commit the result")
