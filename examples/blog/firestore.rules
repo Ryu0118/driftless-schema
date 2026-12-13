@@ -5,14 +5,6 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.admin == true;
     }
 
-    match /users/{userId} {
-      allow read: if true;
-      allow write: if request.auth.uid == userId;
-      match /bookmarks/{bookmarkId} {
-        allow read, write: if request.auth.uid == userId;
-      }
-    }
-
     // driftless:begin posts
     match /posts/{postId} {
       allow read: if true;
@@ -20,5 +12,18 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
     // driftless:end posts
+
+    // driftless:begin users
+    match /users/{userId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+    // driftless:end users
+
+    // driftless:begin users/bookmarks
+    match /users/{userId}/bookmarks/{bookmarkId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    // driftless:end users/bookmarks
   }
 }
