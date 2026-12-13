@@ -5,9 +5,10 @@ struct PlanWriter {
     let fileSystem: any FileSystem
 
     /// Writes missing and modified files and removes unexpected ones.
-    /// - Returns: The drift found before writing, sorted.
+    /// - Returns: The file drift found before writing, sorted. Rules guard findings are left out:
+    ///   writing the lock file records changed functions, and unmanaged `allow`s cannot be written away.
     func write(_ plan: GenerationPlan) throws(Diagnostics) -> [Drift] {
-        let drift = DriftDetector.detect(plan: plan, in: fileSystem)
+        let drift = DriftDetector.detect(plan: plan, in: fileSystem).filter(\.isFileDrift)
         let contents = Dictionary(plan.files.map { ($0.path, $0.contents) }, uniquingKeysWith: { first, _ in first })
         var collector = DiagnosticCollector()
         for entry in drift {
@@ -27,5 +28,15 @@ struct PlanWriter {
         }
         try collector.throwIfFailed()
         return drift
+    }
+}
+
+private extension Drift {
+    /// Whether writing the plan resolves the entry.
+    var isFileDrift: Bool {
+        switch self {
+        case .missing, .modified, .unexpected: true
+        case .predicateChanged, .unmanagedAllow: false
+        }
     }
 }

@@ -18,7 +18,7 @@ public struct PredicateFingerprint: Sendable, Hashable, Comparable {
 
     /// Orders by `name` (scalar order), then `line`, then `fingerprint`.
     public static func < (lhs: PredicateFingerprint, rhs: PredicateFingerprint) -> Bool {
-        guard lhs.name == rhs.name else {
+        guard ScalarOrder.equal(lhs.name, rhs.name) else {
             return ScalarOrder.precedes(lhs.name, rhs.name)
         }
         guard lhs.line == rhs.line else {
@@ -79,13 +79,17 @@ public enum PredicateLock {
     /// The lock file of a rules file: the sibling named `<rules file name>.lock`
     /// (`firestore.rules` -> `firestore.rules.lock`).
     public static func path(forRules rules: ProjectPath) -> ProjectPath {
-        rules
+        var components = rules.components
+        if let last = components.popLast() {
+            components.append(last + ".lock")
+        }
+        return ProjectPath(components: components)
     }
 
     /// The lock file text: `header`, then one line `<name> <fingerprint>` per entry in sorted
     /// order, each line ending with LF.
-    public static func render(_: [PredicateFingerprint]) -> String {
-        ""
+    public static func render(_ fingerprints: [PredicateFingerprint]) -> String {
+        header + fingerprints.sorted().map { "\($0.name) \($0.fingerprint)\n" }.joined()
     }
 
     /// The comment lines every lock file starts with, each ending with LF.
@@ -100,26 +104,27 @@ public enum PredicateLock {
     /// skipped; any other line is split at its first space into a name and a fingerprint (a line
     /// without a space, or with an empty name or fingerprint, is skipped). For a repeated name the
     /// first line wins.
-    public static func parse(_: String) -> [String: String] {
-        [:]
+    public static func parse(_ text: String) -> [String: String] {
+        var recorded: [String: String] = [:]
+        for line in text.split(separator: "\n", omittingEmptySubsequences: true) where !line.hasPrefix("#") {
+            guard let space = line.firstIndex(of: " ") else {
+                continue
+            }
+            let name = String(line[..<space])
+            let fingerprint = String(line[line.index(after: space)...])
+            guard !name.isEmpty, !fingerprint.isEmpty, recorded[name] == nil else {
+                continue
+            }
+            recorded[name] = fingerprint
+        }
+        return recorded
     }
 
     /// The entries of `current` whose name is missing from `recorded` or whose fingerprint
     /// differs from the recorded one, sorted.
-    public static func changedFunctions(recorded _: [String: String], current _: [PredicateFingerprint]) -> [PredicateFingerprint] {
-        []
-    }
-}
-
-/// SHA-256, implemented here so that fingerprints do not depend on a platform crypto library.
-public enum SHA256Fingerprint {
-    /// Lowercase hex SHA-256 (64 characters) of the UTF-8 bytes of `text`.
-    public static func hex(_ text: String) -> String {
-        hex(bytes: Array(text.utf8))
-    }
-
-    /// Lowercase hex SHA-256 (64 characters) of `bytes`.
-    public static func hex(bytes _: [UInt8]) -> String {
-        ""
+    public static func changedFunctions(recorded: [String: String], current: [PredicateFingerprint]) -> [PredicateFingerprint] {
+        current.filter { entry in
+            recorded[entry.name].map { !ScalarOrder.equal($0, entry.fingerprint) } ?? true
+        }.sorted()
     }
 }

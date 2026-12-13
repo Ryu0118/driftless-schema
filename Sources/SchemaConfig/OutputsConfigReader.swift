@@ -10,7 +10,7 @@ enum OutputsConfigReader {
             return nil
         }
         var valid = true
-        var claimed: [(path: ProjectPath, line: Int?)] = context.managedRules.map { [$0] } ?? []
+        var claimed = context.managedRules
         var outputs = OutputsConfig()
         if let modelNode = section.value("model") {
             outputs.model = reader.path(modelNode, what: "model output path")

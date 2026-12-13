@@ -10,6 +10,8 @@ struct OutputPlanner {
     let scope: GenerationScope
     /// The updated rules file when `firestore.manageRules` is on.
     var managedRules: GeneratedFile?
+    /// The predicate fingerprints and unmanaged `allow`s when `firestore.manageRules` is on.
+    var rulesGuard: RulesGuard?
     /// Non-fatal diagnostics of the run, passed through to the plan.
     var warnings: [DriftlessWarning] = []
 
@@ -34,8 +36,13 @@ struct OutputPlanner {
                 } ?? []
             }
         }
+        var plannedGuard: RulesGuard?
         if scope.contains(.rules), let managedRules {
             files.append(managedRules)
+            if let rulesGuard {
+                files.append(GeneratedFile(path: rulesGuard.lockFile, contents: PredicateLock.render(rulesGuard.predicates)))
+                plannedGuard = rulesGuard
+            }
         }
         if scope.contains(.diagrams), let diagrams = outputs.diagrams {
             files += collector.runAll { () throws(Diagnostics) in
@@ -44,6 +51,6 @@ struct OutputPlanner {
             owned.append(diagrams.directory)
         }
         try collector.throwIfFailed()
-        return GenerationPlan(files: files.sorted(), ownedDirectories: owned, warnings: warnings)
+        return GenerationPlan(files: files.sorted(), ownedDirectories: owned, warnings: warnings, rulesGuard: plannedGuard)
     }
 }

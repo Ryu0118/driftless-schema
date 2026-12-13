@@ -47,24 +47,28 @@ struct Session {
     func check() throws {
         let config = try Self.attempt { () throws(Diagnostics) in try pipeline.loadConfig(at: configPath) }
         let plan = try Self.attempt { () throws(Diagnostics) in try pipeline.plan(config: config) }
-        Self.warn(plan.warnings)
+        // Unmanaged allows are reported as drift below, so they are not repeated as warnings.
+        Self.warn(plan.warnings.filter { $0.code != .rulesUnmanagedAllow })
         let drift = DriftDetector.detect(plan: plan, in: pipeline.fileSystem)
         guard !drift.isEmpty else {
             return
         }
+        var regenerate = false
+        var unmanaged = false
         for entry in drift {
-            switch entry {
-            case let .missing(path):
-                print("missing \(path)")
-            case let .modified(path, line):
-                print("modified \(path) (first difference at line \(line))")
-            case let .unexpected(path):
-                print("unexpected \(path)")
-            case .predicateChanged, .unmanagedAllow:
-                print(entry.description)
+            print(entry.description)
+            if case .unmanagedAllow = entry {
+                unmanaged = true
+            } else {
+                regenerate = true
             }
         }
-        print("run 'driftless generate' and commit the result")
+        if regenerate {
+            print("run 'driftless generate' and commit the result")
+        }
+        if unmanaged {
+            print("move each unmanaged allow into a managed region, or list its match path in firestore.rulesUnmanagedPaths")
+        }
         throw ExitCode(DriftlessExitCode.drift.rawValue)
     }
 

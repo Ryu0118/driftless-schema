@@ -31,12 +31,43 @@ public enum Drift: Sendable, Hashable, Comparable, CustomStringConvertible {
     /// - `changed function '<name>' at <path>:<line>: it no longer matches its recorded fingerprint`
     /// - `unmanaged allow at <path>:<line> in match <match>: it is outside every managed region`
     public var description: String {
-        ""
+        switch self {
+        case let .missing(path):
+            "missing \(path)"
+        case let .modified(path, line):
+            "modified \(path) (first difference at line \(line))"
+        case let .unexpected(path):
+            "unexpected \(path)"
+        case let .predicateChanged(path, function, line):
+            "changed function '\(function)' at \(path):\(line): it no longer matches its recorded fingerprint"
+        case let .unmanagedAllow(path, line, match):
+            "unmanaged allow at \(path):\(line) in match \(match): it is outside every managed region"
+        }
     }
 
     /// Orders by path, then case (`missing` < `modified` < `predicateChanged` < `unmanagedAllow`
     /// < `unexpected`), then line, then function name.
-    public static func < (_: Drift, _: Drift) -> Bool {
-        false
+    public static func < (lhs: Drift, rhs: Drift) -> Bool {
+        guard lhs.path == rhs.path else {
+            return lhs.path < rhs.path
+        }
+        let (left, right) = (lhs.sortKey, rhs.sortKey)
+        guard left.kind == right.kind else {
+            return left.kind < right.kind
+        }
+        guard left.line == right.line else {
+            return left.line < right.line
+        }
+        return ScalarOrder.precedes(left.detail, right.detail)
+    }
+
+    private var sortKey: (kind: Int, line: Int, detail: String) {
+        switch self {
+        case .missing: (0, 0, "")
+        case let .modified(_, line): (1, line, "")
+        case let .predicateChanged(_, function, line): (2, line, function)
+        case let .unmanagedAllow(_, line, match): (3, line, match)
+        case .unexpected: (4, 0, "")
+        }
     }
 }

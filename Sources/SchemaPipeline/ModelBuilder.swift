@@ -15,9 +15,19 @@ struct ModelBuilder {
         try buildWithManagedRules().model
     }
 
-    /// Like `build`, plus the updated rules file when `firestore.manageRules` is on and the
-    /// warnings found while updating it.
-    func buildWithManagedRules() throws(Diagnostics) -> (model: SchemaModel, managedRules: GeneratedFile?, warnings: [DriftlessWarning]) {
+    /// What `buildWithManagedRules` returns.
+    struct Built {
+        let model: SchemaModel
+        /// The updated rules file when `firestore.manageRules` is on.
+        let managedRules: GeneratedFile?
+        /// The predicate fingerprints and unmanaged `allow`s when `firestore.manageRules` is on.
+        let rulesGuard: RulesGuard?
+        let warnings: [DriftlessWarning]
+    }
+
+    /// Like `build`, plus the updated rules file and its guard when `firestore.manageRules` is on,
+    /// and the warnings found while updating it.
+    func buildWithManagedRules() throws(Diagnostics) -> Built {
         var collector = DiagnosticCollector()
         reportAdoptWithoutManagedRules(collector: &collector)
         var derived: [DerivedDatabase] = []
@@ -27,7 +37,7 @@ struct ModelBuilder {
             }
         }
         let declared = readOverlay(collector: &collector)
-        let (firestore, managedRules, warnings) = readFirestore(collector: &collector)
+        let (firestore, managed, warnings) = readFirestore(collector: &collector)
         let sourcesLoaded = derived.count == config.databases.count
             && (config.relations == nil || declared != nil)
             && (config.firestore == nil || firestore != nil)
@@ -43,7 +53,8 @@ struct ModelBuilder {
             } ?? []
         }
         try collector.throwIfFailed()
-        return (SchemaModel(databases: derived.map(\.database), firestore: firestore, relations: relations), managedRules, warnings)
+        let model = SchemaModel(databases: derived.map(\.database), firestore: firestore, relations: relations)
+        return Built(model: model, managedRules: managed?.file, rulesGuard: managed?.rulesGuard, warnings: warnings)
     }
 
     // MARK: SQL databases
@@ -121,7 +132,9 @@ struct ModelBuilder {
     /// Parses the Firestore schema and, when configured, checks the rules file against it.
     /// The rules file is parsed even when the schema is invalid, so syntax errors still surface.
     /// With `manageRules`, the managed regions are updated first and the check runs on the result.
-    private func readFirestore(collector: inout DiagnosticCollector) -> (FirestoreSchema?, GeneratedFile?, [DriftlessWarning]) {
+    private func readFirestore(
+        collector: inout DiagnosticCollector
+    ) -> (FirestoreSchema?, (file: GeneratedFile, rulesGuard: RulesGuard)?, [DriftlessWarning]) {
         guard let section = config.firestore else {
             return (nil, nil, [])
         }
@@ -133,17 +146,27 @@ struct ModelBuilder {
         guard let rulesFile = section.rules, var text = readText(at: rulesFile, collector: &collector) else {
             return (schema, nil, [])
         }
-        var managed: GeneratedFile?
+        var managed: (file: GeneratedFile, rulesGuard: RulesGuard)?
         var warnings: [DriftlessWarning] = []
         if section.manageRules {
+            let source = text
             guard let schema, let updated = collector.runAll({ () throws(Diagnostics) in
-                try ManagedRulesUpdater.update(rules: text, schema: schema, file: rulesFile, adopting: adopting)
+                try ManagedRulesUpdater.update(rules: source, schema: schema, file: rulesFile, adopting: adopting)
+            }), let rulesGuard = collector.runAll({ () throws(Diagnostics) in
+                try Self.rulesGuard(rules: source, schema: schema, file: rulesFile, unmanagedPaths: section.rulesUnmanagedPaths)
             }) else {
                 return (schema, nil, [])
             }
             text = updated.text
-            managed = GeneratedFile(path: rulesFile, contents: updated.text)
-            warnings = updated.warnings
+            managed = (GeneratedFile(path: rulesFile, contents: updated.text), rulesGuard)
+            warnings = updated.warnings + rulesGuard.unmanagedAllows.map { allow in
+                DriftlessWarning(
+                    code: .rulesUnmanagedAllow,
+                    message: "an 'allow' in match \(allow.match) is outside every managed region; move it into a managed "
+                        + "region, or list the match path in firestore.rulesUnmanagedPaths",
+                    location: SourceLocation(file: rulesFile.description, line: allow.line)
+                )
+            }
         }
         let matches = collector.run { () throws(DriftlessError) in
             try RulesParser.parse(text, file: rulesFile)
@@ -153,6 +176,18 @@ struct ModelBuilder {
             collector.append(RulesConsistencyChecker.check(matches: matches, schema: schema, file: rulesFile, options: options))
         }
         return (schema, managed, warnings)
+    }
+
+    /// The fingerprints and unmanaged `allow`s of the rules file as read (lines refer to it).
+    private static func rulesGuard(
+        rules: String, schema: FirestoreSchema, file: ProjectPath, unmanagedPaths: [String]
+    ) throws(Diagnostics) -> RulesGuard {
+        try RulesGuard(
+            rulesFile: file,
+            lockFile: PredicateLock.path(forRules: file),
+            predicates: RulesGuardScanner.fingerprints(rules: rules, schema: schema, file: file),
+            unmanagedAllows: RulesGuardScanner.unmanagedAllows(rules: rules, file: file, unmanagedPaths: unmanagedPaths)
+        )
     }
 
     /// `--adopt` names regions, which exist only with `firestore.manageRules`.

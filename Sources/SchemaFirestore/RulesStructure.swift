@@ -28,6 +28,9 @@ struct RulesStructure {
     let blocks: [RulesBlock]
     /// Names following a `function` keyword anywhere in the file.
     let functions: Set<String>
+    /// Every `allow` keyword directly inside a `match` block (or the documents root), in source
+    /// order, with the flattened path of that block.
+    var allows: [(line: Int, segments: [RulesPathSegment])] = []
 
     /// The innermost block whose braces enclose `line` (1-based).
     func innermostBlock(enclosing line: Int) -> RulesBlock? {
