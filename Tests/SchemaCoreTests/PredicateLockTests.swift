@@ -47,6 +47,12 @@ struct PredicateLockRenderTests {
         #expect(!text.contains("\r"))
     }
 
+    // kills: render keeping the caller's order (the lock must be deterministic: scalar order, uppercase before lowercase)
+    @Test func rendersEntriesInSortedOrderWhateverTheInputOrder() {
+        let text = PredicateLock.render([LockHelpers.entry("zeta", hexA), LockHelpers.entry("alpha", hexB), LockHelpers.entry("Beta", hexC)])
+        #expect(text == PredicateLock.header + "Beta \(hexC)\nalpha \(hexB)\nzeta \(hexA)\n")
+    }
+
     // kills: the rendered lock not being readable back (names or fingerprints altered, entries lost)
     @Test func parseOfRenderRoundTrips() {
         let entries = [LockHelpers.entry("a", hexA), LockHelpers.entry("b_2", hexB), LockHelpers.entry("c.d", hexC)]

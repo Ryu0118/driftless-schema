@@ -98,6 +98,12 @@ struct RulesGuardCallGraphTests {
         #expect(try RulesText.names(TestSupport.fingerprints(rules, predicates: ["a"])) == ["a"], "\(label)")
     }
 
+    // kills: a call with whitespace before the parenthesis not followed
+    @Test func whitespaceBeforeTheParenthesisIsStillACall() throws {
+        let rules = RulesText.file(RulesText.fn("a", "return b ();"), RulesText.fn("b", "return true;"))
+        #expect(try RulesText.names(TestSupport.fingerprints(rules, predicates: ["a"])) == ["a", "b"])
+    }
+
     // kills: the identifier check using a contains / hasPrefix test: the near-miss function must not hide the real call
     @Test func similarNamesAreDistinguished() throws {
         let rules = RulesText.file(RulesText.fn("a", "return isAdminUser();"), RulesText.fn("isAdmin", "return true;"), RulesText.fn("isAdminUser", "return true;"))

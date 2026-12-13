@@ -34,6 +34,7 @@ private let normalizationCases: [NormalizationCase] = [
     NormalizationCase("slashes and a brace inside a string", "    function f() { return x == 'a//b}'; }", "function f(){return x=='a//b}';}"),
     NormalizationCase("a comment opener inside a string", "    function f() { return x == '/*'; /* real */ }", "function f(){return x=='/*';}"),
     NormalizationCase("comments with braces", "    function f() { // trailing }\n      return /* } */ true; /* a\n b */\n    }", "function f(){return true;}"),
+    NormalizationCase("a comment between words still separates them", "    function f() { return/* c */true; }", "function f(){return true;}"),
     NormalizationCase("CRLF", "    function f() {\r\n      return true;\r\n    }", "function f(){return true;}"),
 ]
 

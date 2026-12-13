@@ -67,7 +67,7 @@ struct RulesGuardOptOutTests {
         #expect(try TestSupport.unmanagedAllows(rules, optedOut: ["/posts/{x}", "/users/{y}"]).isEmpty)
         #expect(try TestSupport.unmanagedAllows(rules, optedOut: ["/users/{y}", "/posts/{x}"]).isEmpty)
         let found = try TestSupport.unmanagedAllows(rules, optedOut: ["/users/{y}", "/comments/{c}"])
-        #expect(found == [UnmanagedAllow(line: 9, match: "/posts/{p}")])
+        #expect(found == [UnmanagedAllow(line: 8, match: "/posts/{p}")])
     }
 
     // kills: the nested match judged by its own segment, or opt-out of a parent covering a sibling parent
@@ -90,7 +90,7 @@ struct RulesGuardOptOutTests {
         let found = try TestSupport.unmanagedAllows(rules, optedOut: ["/users/{x}/notes/{y}"])
         let expected = try [
             UnmanagedAllow(line: line("outer"), match: "/users/{uid}"),
-            UnmanagedAllow(line: line("bookmarks"), match: "/users/{uid}/bookmarks/{bookmarkId}"),
+            UnmanagedAllow(line: line("if bookmarks"), match: "/users/{uid}/bookmarks/{bookmarkId}"),
         ]
         #expect(found == expected)
         #expect(try TestSupport.unmanagedAllows(rules, optedOut: ["/users/{x}"]).isEmpty)
