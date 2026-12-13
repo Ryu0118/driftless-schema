@@ -5,8 +5,9 @@ Part of the [driftless](../README.md) documentation.
 `firestore.rules` stays a hand-written file. With `firestore.manageRules: true`, driftless also owns
 **managed regions** in it: marker-delimited blocks whose content is generated from `rules:` blocks in
 `firestore-schema.yml`. Everything outside the markers is never touched. Adopting it is optional and
-per collection; a collection without a `rules:` block is left to the hand-written rules, exactly as
-without the feature.
+per collection; a collection without a `rules:` block is left to the hand-written rules. Their `allow`
+statements then fail `check` unless their `match` path is listed in `firestore.rulesUnmanagedPaths`
+(see [Outside the regions](#outside-the-regions)).
 
 ## Design
 
@@ -45,8 +46,8 @@ keeps one managed region per such collection in sync. Complex conditions stay ha
 - **Out of scope.** Generating the whole file; `get` / `list` split; combining conditions (use a
   predicate); constraints on nested map fields or values; collection-group and catch-all regions;
   checking a predicate's parameters or scope; removing regions (an orphaned region is an error to fix
-  by hand); CRLF files (lines are split on LF; use LF). The predicate lock and the unmanaged `allow`
-  check do accept CRLF.
+  by hand); CRLF files (lines are split on LF; use LF). Fingerprints do not depend on line endings,
+  but CRLF rules files remain unsupported.
 
 ## Configuration
 
@@ -237,9 +238,9 @@ A `predicate:` calls a hand-written `function`. Editing that function changes wh
 allows, so driftless records a fingerprint of it.
 
 - **What is recorded.** Every function declared outside the managed regions that a `predicate:` names,
-  plus every such function those call, transitively (a call is a name immediately followed by `(`
-  that equals a function declared outside the regions; dotted names such as `d.size` never are). One
-  entry per function name, sorted by name.
+  plus every such function those call, transitively (a call is a name followed by `(`, with only whitespace
+  or comments in between, that equals a function declared outside the regions; dotted names such as
+  `d.size` never are). One entry per function name, sorted by name.
 - **Fingerprint.** Lowercase hex SHA-256 of the function's normalized declaration, from the
   `function` keyword through the `}` that closes its body, so the name and parameters count.
   Normalization drops comments and whitespace (CR included, so LF and CRLF files give the same
@@ -252,7 +253,9 @@ allows, so driftless records a fingerprint of it.
   `firestore.rules.lock`. It is a generated output: `generate` writes it whenever `manageRules` is on
   (with only the header when no predicate is used), and `check` reports it `missing` or `modified`
   like any other output. Commit it. Format: three `#` comment lines, then one
-  `<name> <fingerprint>` line per function, LF line endings.
+  `<name> <fingerprint>` line per function sorted by name, LF line endings. The lock and the findings
+  below belong to the rules output: `render`, which writes only diagrams, neither writes nor checks
+  them.
 
   ```text
   # driftless predicate lock: SHA-256 of each hand-written function that a managed rules region calls,
@@ -263,7 +266,7 @@ allows, so driftless records a fingerprint of it.
 - **Check.** For every function whose current fingerprint differs from the recorded one, or is not
   recorded, `check` prints
   `changed function '<name>' at <rules file>:<line>: it no longer matches its recorded fingerprint`
-  (the line of its first declaration) besides `modified <lock file> ...`, and exits 1. Running
+  (the line of its first declaration in the rules file on disk) besides `modified <lock file> ...`, and exits 1. Running
   `generate` is the acknowledgement: it records the new fingerprints. A predicate whose function was
   renamed or removed is `rules-unknown-predicate` (exit 2), as before; a callee that disappears simply
   drops out of the lock.
@@ -278,7 +281,7 @@ unmanaged allow at <rules file>:<line> in match <path>: it is outside every mana
 ```
 
 `<path>` is the flattened path of the enclosing `match`, relative to the documents root, as written
-(`/` for the documents root). `generate` and `validate` print the same finding as a
+(`/` for the documents root), and `<line>` is that of the `allow` keyword in the rules file on disk. `generate` and `validate` print the same finding as a
 `rules-unmanaged-allow` warning; `generate` cannot fix it. Fix it by moving the collection to a
 `rules:` block (delete the hand-written `match`, or wrap it in markers and use `--adopt`), or opt the
 path out.
@@ -289,7 +292,8 @@ statements are accepted, such as a parent `match` that only nests children or a 
 match's flattened path: `/users/{userId}` covers `/users/{uid}` and `/users/{uid}/bookmarks/{id}`,
 but not `/usersArchive/{id}` or `/posts/{postId}`. Literal segments compare exactly; a `{name}`
 segment matches any single-segment wildcard and a `{name=**}` segment any recursive wildcard
-(wildcard names are ignored). An `allow` in the documents root itself cannot be opted out.
+(wildcard names are ignored). An `allow` in the documents root itself cannot be opted out. An entry
+with an empty segment, including a trailing `/`, is `config-invalid-value`.
 
 ### Upgrading
 
@@ -351,7 +355,10 @@ Details:
 ## Worked example
 
 Schema (abridged): `users` (client, docId `userId`, no `rules:`), `users/notes` and `posts` as in the
-schema above, and `rateLimits` (locked). The rules file before `generate`:
+schema above, and `rateLimits` (locked). The hand-written `match /users/{uid}` keeps its own `allow`
+statements, so the configuration opts it out with `rulesUnmanagedPaths: ["/users/{uid}"]`; without
+that, `check` reports both statements. `generate` also writes `firestore.rules.lock` with the
+fingerprint of `isAdmin`. The rules file before `generate`:
 
 ```text
 rules_version = '2';
