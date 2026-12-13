@@ -174,3 +174,7 @@ Output is a pure function of the input files and the config: same inputs, same b
 ## Further reading
 
 - Reference: [configuration](docs/configuration.md) · [input files](docs/inputs.md) · [managed rules](docs/managed-rules.md) · [generated output](docs/generated-output.md) · [diagrams](docs/diagrams.md) · [CLI](docs/cli.md)
+
+## License
+
+MIT. See [LICENSE](LICENSE).
