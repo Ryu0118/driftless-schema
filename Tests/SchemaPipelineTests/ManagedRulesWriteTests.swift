@@ -6,6 +6,7 @@ import Testing
 
 private let rules = TestSupport.path(ManagedExample.rulesPath)
 private let model = TestSupport.path(Example.modelPath)
+private let lock = TestSupport.path(ManagedExample.lockPath)
 
 @Suite("Managed rules: plan and write")
 struct ManagedRulesWriteTests {
@@ -14,7 +15,7 @@ struct ManagedRulesWriteTests {
         let (pipeline, config) = try Example.load(ManagedExample.makeFS())
         let plan = try pipeline.plan(config: config)
         #expect(plan.files.contains(GeneratedFile(path: rules, contents: ManagedExample.rulesAfter)))
-        #expect(plan.files.map(\.path) == [rules, model], "files are sorted by path and the rules file is listed once")
+        #expect(plan.files.map(\.path) == [rules, lock, model], "files are sorted by path and the rules file is listed once")
     }
 
     // kills: the rules file written without being reported as drift, or the first differing line miscounted

@@ -8,7 +8,7 @@ struct DriftlessWarningTests {
 
     // kills: a renamed warning code (the raw value is printed by the CLI and documented), or extra codes added silently
     @Test func warningCodeContract() {
-        #expect(WarningCode.allCases.map(\.rawValue) == ["rules-managed-rules-unused"])
+        #expect(WarningCode.allCases.map(\.rawValue) == ["rules-managed-rules-unused", "rules-unmanaged-allow"])
         #expect(WarningCode(rawValue: "rules-managed-rules-unused") == .rulesManagedRulesUnused)
     }
 

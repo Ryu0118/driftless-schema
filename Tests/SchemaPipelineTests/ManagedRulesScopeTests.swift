@@ -6,13 +6,14 @@ import Testing
 
 private let rules = TestSupport.path(ManagedExample.rulesPath)
 private let model = TestSupport.path(Example.modelPath)
+private let lock = TestSupport.path(ManagedExample.lockPath)
 
 @Suite("Managed rules: scopes and the model")
 struct ManagedRulesScopeTests {
     // kills: the rules scope missing from `.all`, selectable on its own, or leaking into other scopes
     @Test func scopesSelectTheRulesFileOnlyWhenAsked() throws {
         let (pipeline, config) = try Example.load(ManagedExample.makeFS(diagrams: true))
-        #expect(try pipeline.plan(config: config, scope: .rules).files.map(\.path) == [rules])
+        #expect(try pipeline.plan(config: config, scope: .rules).files.map(\.path) == [rules, lock])
         #expect(try pipeline.plan(config: config, scope: .model).files.map(\.path) == [model])
         #expect(try pipeline.plan(config: config, scope: []).files.isEmpty)
         let all = try pipeline.plan(config: config, scope: .all).files.map(\.path)
