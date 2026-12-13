@@ -291,6 +291,16 @@ but not `/usersArchive/{id}` or `/posts/{postId}`. Literal segments compare exac
 segment matches any single-segment wildcard and a `{name=**}` segment any recursive wildcard
 (wildcard names are ignored). An `allow` in the documents root itself cannot be opted out.
 
+### Upgrading
+
+A project that already uses `manageRules` fails `check` after upgrading until it:
+
+1. runs `driftless generate` once and commits the new `<rules file>.lock` (until then `check`
+   reports `missing <rules file>.lock`), and
+2. moves every hand-written `allow` outside the regions into a `rules:` block, or lists its `match`
+   path in `firestore.rulesUnmanagedPaths` (for example `rulesUnmanagedPaths: ["/users/{uid}"]` for
+   the `match /users/{uid}` of the worked example below).
+
 ### What is still not protected
 
 - **Correctness.** The fingerprint detects that a function changed, not whether the change is right.

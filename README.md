@@ -76,7 +76,7 @@ schema/relations.yml:6: error[relation-unknown-column]: relation endpoint 'main.
 | `db/<name>/migrations/*.sql` (or a `drizzle-kit export` file) | The SQL schema. Applied to an in-memory SQLite and introspected |
 | `relations.yml` | Relations that have no FOREIGN KEY, e.g. `comments.user_id -> users.id` |
 | `firestore-schema.yml` | Collections, subcollections, typed fields, references |
-| `firestore.rules` | Optional. Checked against the Firestore schema; with `manageRules`, marked regions are generated from `rules:` blocks ([managed rules](docs/managed-rules.md)) |
+| `firestore.rules` | Optional. Checked against the Firestore schema; with `manageRules`, marked regions are generated from `rules:` blocks, the hand-written functions they call are pinned in `firestore.rules.lock`, and any `allow` outside a region fails `check` unless its path is opted out ([managed rules](docs/managed-rules.md)) |
 
 The configuration of the example project:
 
