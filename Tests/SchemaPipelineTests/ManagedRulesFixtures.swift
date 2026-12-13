@@ -95,7 +95,14 @@ enum ManagedExample {
 
     static let rulesPath = "firestore.rules"
 
-    static func config(manage: Bool, diagrams: Bool = false) -> String {
+    /// The predicate lock that `generate` writes next to `rulesPath` when `manageRules` is on.
+    static let lockPath = "firestore.rules.lock"
+
+    /// The hand-written matches of the fixtures that contain an `allow` outside the regions: they are opted out, so that
+    /// the tests of the regions are not about the unmanaged `allow` guard.
+    static let defaultUnmanagedPaths = ["/users/{userId}", "/posts/{postId}", "/rateLimits/{accountId}"]
+
+    static func config(manage: Bool, diagrams: Bool = false, unmanagedPaths: [String] = defaultUnmanagedPaths) -> String {
         var text = """
         version: 1
         databases:
@@ -109,6 +116,9 @@ enum ManagedExample {
         """
         if manage {
             text += "  manageRules: true\n"
+            if !unmanagedPaths.isEmpty {
+                text += "  rulesUnmanagedPaths:\n" + unmanagedPaths.map { "    - \"\($0)\"\n" }.joined()
+            }
         }
         text += "outputs:\n  model: generated/schema.json\n"
         if diagrams {
@@ -117,8 +127,10 @@ enum ManagedExample {
         return text
     }
 
-    static func makeFS(manage: Bool = true, diagrams: Bool = false, rules: String = rulesBefore) -> FakeFileSystem {
-        let fs = Example.makeFS(config: config(manage: manage, diagrams: diagrams))
+    static func makeFS(
+        manage: Bool = true, diagrams: Bool = false, rules: String = rulesBefore, unmanagedPaths: [String] = defaultUnmanagedPaths
+    ) -> FakeFileSystem {
+        let fs = Example.makeFS(config: config(manage: manage, diagrams: diagrams, unmanagedPaths: unmanagedPaths))
         fs.set("schema/firestore-schema.yml", schema)
         fs.set(rulesPath, rules)
         return fs

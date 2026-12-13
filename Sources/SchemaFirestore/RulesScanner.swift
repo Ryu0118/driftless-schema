@@ -12,6 +12,16 @@ enum RulesToken: Equatable {
     case other
 }
 
+/// A token with its source text and the line it starts on.
+struct RulesLexeme {
+    /// The token.
+    let token: RulesToken
+    /// A word, a whole quoted string (quotes and escapes included), or one other character.
+    let text: String
+    /// 1-based line.
+    let line: Int
+}
+
 /// Splits `firestore.rules` source into the few tokens the match-tree reader needs,
 /// skipping comments and quoted strings and tracking 1-based line numbers.
 struct RulesScanner {
@@ -47,6 +57,18 @@ struct RulesScanner {
             return (.other, start)
         default: return (.other, start)
         }
+    }
+
+    /// Like `next()`, with the token's source text.
+    mutating func nextLexeme() throws(DriftlessError) -> RulesLexeme? {
+        try skipTrivia()
+        let start = index
+        guard let (token, line) = try next() else {
+            return nil
+        }
+        var text = String.UnicodeScalarView()
+        text.append(contentsOf: scalars[start ..< index])
+        return RulesLexeme(token: token, text: String(text), line: line)
     }
 
     /// After a `match` keyword: reads a `/a/{b}/{c=**}` path. Returns `nil` (consuming nothing

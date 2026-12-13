@@ -48,7 +48,8 @@ public struct Pipeline: Sendable {
     ) throws(Diagnostics) -> GenerationPlan {
         let built = try ModelBuilder(fileSystem: fileSystem, config: config, adopting: adopting).buildWithManagedRules()
         return try OutputPlanner(
-            model: built.model, outputs: config.outputs, scope: scope, managedRules: built.managedRules, warnings: built.warnings
+            model: built.model, outputs: config.outputs, scope: scope, managedRules: built.managedRules,
+            rulesGuard: built.rulesGuard, warnings: built.warnings
         ).plan()
     }
 

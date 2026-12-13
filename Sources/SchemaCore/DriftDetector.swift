@@ -15,6 +15,9 @@ public enum DriftDetector {
                 .filter { !planned.contains($0) }
             drift += stale.map(Drift.unexpected)
         }
+        if let rulesGuard = plan.rulesGuard {
+            drift += guardFindings(rulesGuard, in: fileSystem)
+        }
         return drift.sorted()
     }
 
@@ -29,6 +32,18 @@ public enum DriftDetector {
                 || expectedLines[index] != actualLines[index]
         }
         return index.map { $0 + 1 }
+    }
+
+    /// Functions whose fingerprint differs from the lock on disk (none when the lock is missing,
+    /// which is `.missing` drift already), and every unmanaged `allow`.
+    private static func guardFindings(_ rulesGuard: RulesGuard, in fileSystem: any FileSystem) -> [Drift] {
+        var findings: [Drift] = []
+        if fileSystem.fileExists(at: rulesGuard.lockFile), let text = try? fileSystem.readText(at: rulesGuard.lockFile) {
+            let changed = PredicateLock.changedFunctions(recorded: PredicateLock.parse(text), current: rulesGuard.predicates)
+            findings += changed.map { Drift.predicateChanged(rulesGuard.rulesFile, function: $0.name, line: $0.line) }
+        }
+        findings += rulesGuard.unmanagedAllows.map { Drift.unmanagedAllow(rulesGuard.rulesFile, line: $0.line, match: $0.match) }
+        return findings
     }
 
     private static func compare(_ file: GeneratedFile, in fileSystem: any FileSystem) -> Drift? {

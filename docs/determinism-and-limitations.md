@@ -19,7 +19,7 @@ Every output is a pure function of the input file contents and the configuration
 - **No inference.** Relations without a FOREIGN KEY must be declared in `relations.yml`.
 - **No live connections.** driftless never talks to a database or a Firestore project, does not produce migrations, and does not diff schema versions.
 - **Firestore metadata only.** Field `type` and `required` are recorded and drawn, but no DTOs, `Codable` models, or converters are generated.
-- **Rules conditions are not evaluated.** Only `match` paths are checked; `allow ... if` expressions are ignored. With `manageRules`, conditions are generated only inside managed regions, from a small vocabulary; anything more complex stays a hand-written `function` referenced by name. See [managed rules](managed-rules.md).
+- **Rules conditions are not evaluated.** Only `match` paths are checked; `allow ... if` expressions are ignored. With `manageRules`, conditions are generated only inside managed regions, from a small vocabulary; anything more complex stays a hand-written `function` referenced by name. Such functions are fingerprinted, so `check` notices that one changed, not whether the change is correct; field-level validation inside them is not checked. See [managed rules](managed-rules.md#outside-the-regions).
 - **Accessors cover tables, columns, collections, and fields.** Views, indexes, and triggers appear only in the model and the diagrams.
 - **Drizzle only via export.** Drizzle TypeScript is never parsed; commit `drizzle-kit export` output.
 - **Static diagrams.** There is no zooming, filtering, or client-side layout, and no legend on the pages. Split large schemas with `groups` and `maxNodesPerPage`.

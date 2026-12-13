@@ -47,12 +47,18 @@ public struct GenerationPlan: Sendable, Hashable {
     public var ownedDirectories: [ProjectPath]
     /// Non-fatal diagnostics found while planning, sorted.
     public var warnings: [DriftlessWarning]
+    /// What `check` verifies about the managed rules file beyond its bytes; `nil` unless
+    /// `firestore.manageRules` is on and the rules are in scope.
+    public var rulesGuard: RulesGuard?
 
     /// Creates a plan. Callers pass `files` sorted by path.
-    public init(files: [GeneratedFile], ownedDirectories: [ProjectPath], warnings: [DriftlessWarning] = []) {
+    public init(
+        files: [GeneratedFile], ownedDirectories: [ProjectPath], warnings: [DriftlessWarning] = [], rulesGuard: RulesGuard? = nil
+    ) {
         self.files = files
         self.ownedDirectories = ownedDirectories
         self.warnings = warnings.sorted()
+        self.rulesGuard = rulesGuard
     }
 }
 

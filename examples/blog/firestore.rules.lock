@@ -1,0 +1,4 @@
+# driftless predicate lock: SHA-256 of each hand-written function that a managed rules region calls,
+# directly or through other functions. 'driftless check' fails when one changes; review the change,
+# then run 'driftless generate' to record it. Do not edit by hand.
+isAdmin 4b9d19f0c92dc7decfe9aa692a34c40cb324647456e19bd5446a0cd8c9b58358

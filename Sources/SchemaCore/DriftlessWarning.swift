@@ -3,6 +3,9 @@
 public enum WarningCode: String, Sendable, Hashable, Codable, CaseIterable {
     /// A collection's `rules:` block generates nothing, because a hand-written `match` covers it.
     case rulesManagedRulesUnused = "rules-managed-rules-unused"
+    /// An `allow` outside every managed region whose `match` is not in `firestore.rulesUnmanagedPaths`
+    /// (`generate` and `validate` warn; `check` reports it as drift, exit 1).
+    case rulesUnmanagedAllow = "rules-unmanaged-allow"
 }
 
 /// A non-fatal diagnostic: printed to stderr, never changes the exit code.

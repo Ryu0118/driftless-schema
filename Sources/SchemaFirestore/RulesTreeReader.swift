@@ -17,6 +17,7 @@ struct RulesTreeReader {
     private var matches: [RulesMatch] = []
     private var blocks: [RulesBlock] = []
     private var functions: Set<String> = []
+    private var allows: [(line: Int, segments: [RulesPathSegment])] = []
     private var foundService = false
     private var foundTopLevelMatch = false
 
@@ -44,7 +45,7 @@ struct RulesTreeReader {
         if !foundTopLevelMatch {
             throw scanner.syntaxError("missing top-level 'match /databases/{database}/documents' block", line: nil)
         }
-        return RulesStructure(matches: matches, blocks: blocks, functions: functions)
+        return RulesStructure(matches: matches, blocks: blocks, functions: functions, allows: allows)
     }
 
     private mutating func consume(_ token: RulesToken, line: Int) throws(DriftlessError) {
@@ -55,6 +56,10 @@ struct RulesTreeReader {
             try readMatchIfPresent(line: line)
         case .word("function"):
             try readFunctionName(line: line)
+        case .word("allow"):
+            if case let .match(segments)? = stack.last?.frame {
+                allows.append((line, segments))
+            }
         case .open:
             stack.append((.other, line))
         case .close:

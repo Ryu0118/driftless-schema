@@ -5,8 +5,9 @@ Part of the [driftless](../README.md) documentation.
 `firestore.rules` stays a hand-written file. With `firestore.manageRules: true`, driftless also owns
 **managed regions** in it: marker-delimited blocks whose content is generated from `rules:` blocks in
 `firestore-schema.yml`. Everything outside the markers is never touched. Adopting it is optional and
-per collection; a collection without a `rules:` block is left to the hand-written rules, exactly as
-without the feature.
+per collection; a collection without a `rules:` block is left to the hand-written rules. Their `allow`
+statements then fail `check` unless their `match` path is listed in `firestore.rulesUnmanagedPaths`
+(see [Outside the regions](#outside-the-regions)).
 
 ## Design
 
@@ -29,6 +30,9 @@ keeps one managed region per such collection in sync. Complex conditions stay ha
   Structural problems (bad markers, orphaned or misplaced regions, unknown predicates, hand-written
   content in a region, `--adopt` paths without a region) are input
   errors, exit 2, and `generate` writes nothing.
+- **Outside the regions.** The hand-written functions that predicates call are fingerprinted in a
+  committed lock file, and every `allow` outside the regions is reported unless its `match` is
+  opted out (see [Outside the regions](#outside-the-regions)).
 - **Coverage.** The existing consistency check runs on the updated text, so a managed region counts as
   the `match` of its collection, and a server collection is still never exposed.
 - **Determinism.** The updated text is a pure function of the rules file and the schema. Running
@@ -42,13 +46,18 @@ keeps one managed region per such collection in sync. Complex conditions stay ha
 - **Out of scope.** Generating the whole file; `get` / `list` split; combining conditions (use a
   predicate); constraints on nested map fields or values; collection-group and catch-all regions;
   checking a predicate's parameters or scope; removing regions (an orphaned region is an error to fix
-  by hand); CRLF files (lines are split on LF; use LF).
+  by hand); CRLF files (lines are split on LF; use LF). Fingerprints do not depend on line endings,
+  but CRLF rules files remain unsupported.
 
 ## Configuration
 
 | Key | Default | Value |
 |---|---|---|
 | `firestore.manageRules` | `false` | `true` turns on managed regions in `firestore.rules`. Requires `firestore.rules` (else `config-invalid-value`). The rules file then also counts as an output path (`config-duplicate-output-path` if another output uses it; `config-invalid-value` if it lies in the diagram directory). |
+| `firestore.rulesUnmanagedPaths` | `[]` | Match paths relative to the documents root (for example `/users/{userId}` or `/{document=**}`) under which an `allow` outside the managed regions is accepted. See [Outside the regions](#outside-the-regions). Requires `manageRules: true`; an entry that is not a match path (it must start with `/` and have at least one segment; each segment is a literal, `{name}`, or `{name=**}`) is `config-invalid-value`. |
+
+With `manageRules`, the predicate lock file `<rules file>.lock` (for example `firestore.rules.lock`,
+next to the rules file) also counts as an output path, with the same checks as the rules file.
 
 Without `manageRules`, `rules:` blocks are validated but otherwise ignored, markers are ordinary
 comments, and nothing about the rules check changes, except that an `access: locked` collection may be
@@ -218,6 +227,96 @@ region is appended). Warnings are sorted like errors and are
 printed only when the run reports no error. `access: locked` collections are not warned about, and
 nothing is warned without `manageRules`.
 
+## Outside the regions
+
+`check` also guards two things outside the markers, so that what ships is either generated or
+explicitly acknowledged. Both apply only with `manageRules: true`.
+
+### Predicate lock
+
+A `predicate:` calls a hand-written `function`. Editing that function changes what a managed region
+allows, so driftless records a fingerprint of it.
+
+- **What is recorded.** Every function declared outside the managed regions that a `predicate:` names,
+  plus every such function those call, transitively (a call is a name followed by `(`, with only whitespace
+  or comments in between, that equals a function declared outside the regions; dotted names such as
+  `d.size` never are). One entry per function name, sorted by name.
+- **Fingerprint.** Lowercase hex SHA-256 of the function's normalized declaration, from the
+  `function` keyword through the `}` that closes its body, so the name and parameters count.
+  Normalization drops comments and whitespace (CR included, so LF and CRLF files give the same
+  fingerprint), keeps quoted strings verbatim, and puts a single space between two adjacent words
+  (`[A-Za-z0-9_.]+`). Reformatting or editing comments therefore changes nothing; any other edit,
+  including a string literal or an operator, changes the fingerprint. When a name is declared more
+  than once (in different scopes), the normalized declarations are joined by LF in source order and
+  hashed together.
+- **Where.** The lock file `<rules file>.lock` next to the rules file, for example
+  `firestore.rules.lock`. It is a generated output: `generate` writes it whenever `manageRules` is on
+  (with only the header when no predicate is used), and `check` reports it `missing` or `modified`
+  like any other output. Commit it. Format: three `#` comment lines, then one
+  `<name> <fingerprint>` line per function sorted by name, LF line endings. The lock and the findings
+  below belong to the rules output: `render`, which writes only diagrams, neither writes nor checks
+  them.
+
+  ```text
+  # driftless predicate lock: SHA-256 of each hand-written function that a managed rules region calls,
+  # directly or through other functions. 'driftless check' fails when one changes; review the change,
+  # then run 'driftless generate' to record it. Do not edit by hand.
+  isAdmin 6f1c...e2
+  ```
+- **Check.** For every function whose current fingerprint differs from the recorded one, or is not
+  recorded, `check` prints
+  `changed function '<name>' at <rules file>:<line>: it no longer matches its recorded fingerprint`
+  (the line of its first declaration in the rules file on disk) besides `modified <lock file> ...`, and exits 1. Running
+  `generate` is the acknowledgement: it records the new fingerprints. A predicate whose function was
+  renamed or removed is `rules-unknown-predicate` (exit 2), as before; a callee that disappears simply
+  drops out of the lock.
+
+### Unmanaged `allow` statements
+
+Every `allow` statement outside the managed regions whose innermost enclosing block is a `match` (or
+the documents root) is reported by `check`, unless its `match` is opted out:
+
+```text
+unmanaged allow at <rules file>:<line> in match <path>: it is outside every managed region
+```
+
+`<path>` is the flattened path of the enclosing `match`, relative to the documents root, as written
+(`/` for the documents root), and `<line>` is that of the `allow` keyword in the rules file on disk. `generate` and `validate` print the same finding as a
+`rules-unmanaged-allow` warning; `generate` cannot fix it. Fix it by moving the collection to a
+`rules:` block (delete the hand-written `match`, or wrap it in markers and use `--adopt`), or opt the
+path out.
+
+**Opting out.** `firestore.rulesUnmanagedPaths` lists match paths whose hand-written `allow`
+statements are accepted, such as a parent `match` that only nests children or a deliberate
+`match /{document=**}`. An entry covers a `match` when its segments are a segment-wise prefix of the
+match's flattened path: `/users/{userId}` covers `/users/{uid}` and `/users/{uid}/bookmarks/{id}`,
+but not `/usersArchive/{id}` or `/posts/{postId}`. Literal segments compare exactly; a `{name}`
+segment matches any single-segment wildcard and a `{name=**}` segment any recursive wildcard
+(wildcard names are ignored). An `allow` in the documents root itself cannot be opted out. An entry
+with an empty segment, including a trailing `/`, is `config-invalid-value`.
+
+### Upgrading
+
+A project that already uses `manageRules` fails `check` after upgrading until it:
+
+1. runs `driftless generate` once and commits the new `<rules file>.lock` (until then `check`
+   reports `missing <rules file>.lock`), and
+2. moves every hand-written `allow` outside the regions into a `rules:` block, or lists its `match`
+   path in `firestore.rulesUnmanagedPaths` (for example `rulesUnmanagedPaths: ["/users/{uid}"]` for
+   the `match /users/{uid}` of the worked example below).
+
+### What is still not protected
+
+- **Correctness.** The fingerprint detects that a function changed, not whether the change is right.
+  Review the diff before running `generate`.
+- **Field-level validation inside hand-written functions** is out of scope; only `validate: true`
+  checks are generated.
+- **Opted-out paths** keep today's behavior: their `allow` statements are not checked.
+- **Functions no predicate reaches**, `match` blocks without an `allow`, and anything outside the
+  `service cloud.firestore` block are not fingerprinted.
+- **Rules evaluation.** Conditions are never evaluated; a call through a dynamic construct that is
+  not `name(` is not followed.
+
 ## Error codes
 
 | Code | Exit | Meaning |
@@ -233,9 +332,11 @@ nothing is warned without `manageRules`.
 | Warning | Meaning |
 |---|---|
 | `rules-managed-rules-unused` | A collection's `rules:` block generates nothing, because a hand-written `match` already covers the collection and it has no region. |
+| `rules-unmanaged-allow` | An `allow` outside every managed region whose `match` is not in `rulesUnmanagedPaths` (`generate` and `validate`; `check` reports it as drift, exit 1). |
 
-Hand-edits inside a region that keep the generated shape, a missing region, or a stale region are
-drift (exit 1 from `check`).
+Hand-edits inside a region that keep the generated shape, a missing region, a stale region, a
+missing or stale predicate lock, a changed predicate function, or an unmanaged `allow` are drift
+(exit 1 from `check`).
 
 Details:
 
@@ -254,7 +355,10 @@ Details:
 ## Worked example
 
 Schema (abridged): `users` (client, docId `userId`, no `rules:`), `users/notes` and `posts` as in the
-schema above, and `rateLimits` (locked). The rules file before `generate`:
+schema above, and `rateLimits` (locked). The hand-written `match /users/{uid}` keeps its own `allow`
+statements, so the configuration opts it out with `rulesUnmanagedPaths: ["/users/{uid}"]`; without
+that, `check` reports both statements. `generate` also writes `firestore.rules.lock` with the
+fingerprint of `isAdmin`. The rules file before `generate`:
 
 ```text
 rules_version = '2';

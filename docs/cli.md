@@ -11,7 +11,7 @@ driftless <subcommand> [--config <path>]
 | Subcommand | Does | Writes |
 |---|---|---|
 | `validate` | Loads every input, derives the schema, resolves relations, and checks the rules, accessor names, and diagram groups | nothing |
-| `generate` | `validate`, then writes the model, accessors, diagrams, and (with `manageRules`) the managed regions of the rules file, and removes stale files in the diagram directory | changed files only |
+| `generate` | `validate`, then writes the model, accessors, diagrams, and (with `manageRules`) the managed regions of the rules file and its predicate lock, and removes stale files in the diagram directory | changed files only |
 | `generate --refresh-drizzle` | First runs each Drizzle `refreshCommand` and rewrites its export file | the export files, then as `generate` |
 | `render` | Like `generate`, limited to the diagram directory | the diagram directory |
 | `check` | Builds every output in memory and compares it byte for byte with the files on disk | nothing |
@@ -25,7 +25,7 @@ driftless <subcommand> [--config <path>]
 
 Output:
 
-- stdout lists actions one per line, sorted by path: `wrote <path>` and `removed <path>` for `generate` and `render`; `missing <path>`, `modified <path> (first difference at line N)`, and `unexpected <path>` for `check`, followed by `run 'driftless generate' and commit the result`.
+- stdout lists actions one per line, sorted by path: `wrote <path>` and `removed <path>` for `generate` and `render`; `missing <path>`, `modified <path> (first difference at line N)`, and `unexpected <path>` for `check`, plus `changed function '<name>' at <file>:<line>: ...` and `unmanaged allow at <file>:<line> in match <path>: ...` for the [managed rules guard](managed-rules.md#outside-the-regions), followed by a hint line (`run 'driftless generate' and commit the result`, and for unmanaged `allow` statements a hint to move them into a managed region or list the path in `firestore.rulesUnmanagedPaths`).
 - stderr carries diagnostics as `<file>:<line>: error[<code>]: <message>`, sorted, with project-relative paths. When there is no error, it carries warnings as `<file>:<line>: warning[<code>]: <message>`, sorted; warnings never change the exit code.
 
 ### Exit codes
@@ -33,7 +33,7 @@ Output:
 | Code | Meaning | Typical causes |
 |---|---|---|
 | 0 | Success. For `check`: no drift. | |
-| 1 | `check` found drift. | An output was not regenerated, an unexpected file is in the diagram directory, or a generated file was checked out with CRLF line endings. |
+| 1 | `check` found drift. | An output was not regenerated, an unexpected file is in the diagram directory, a generated file was checked out with CRLF line endings, a function a managed region calls was edited since the last `generate`, or an `allow` sits outside the managed regions. |
 | 2 | Invalid inputs. | A migration fails, a FOREIGN KEY dangles, a declared relation is stale, a Firestore reference is unknown, a rules violation, a malformed or orphaned managed rules region, hand-written content in a managed region, an identifier collision, a bad diagram group. |
 | 3 | Invalid configuration. | `driftless.yml` is missing or invalid, or a path is absolute or escapes the project root. |
 | 4 | Environment problem. | A file cannot be read or written, the system SQLite is older than 3.37, or a Drizzle refresh command failed. |

@@ -21,7 +21,8 @@ enum ProjectConfigReader {
         let firestore = mapping.value("firestore").map { FirestoreConfigReader.read($0, reader: &reader) }
         var context = ScopeContext(hasFirestore: firestore != nil, databases: Set(databases.map(\.name)))
         if let section = firestore ?? nil, section.manageRules, let rules = section.rules {
-            context.managedRules = (rules, mapping.value("firestore")?["rules"].flatMap { reader.line($0) })
+            let line = mapping.value("firestore")?["rules"].flatMap { reader.line($0) }
+            context.managedRules = [(rules, line), (PredicateLock.path(forRules: rules), line)]
         }
         let outputs = mapping.value("outputs").map { OutputsConfigReader.read($0, context: context, reader: &reader) } ?? OutputsConfig()
         guard reader.errors.isEmpty, let version, let outputs else {

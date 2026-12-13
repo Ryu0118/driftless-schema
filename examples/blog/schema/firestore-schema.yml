@@ -15,6 +15,9 @@ collections:
         fields:
           theme: { type: string }
           emailDigest: { type: boolean }
+    rules:
+      read: public
+      write: { owner: userId }
     collections:
       bookmarks:
         description: Posts the user saved for later.
@@ -23,6 +26,9 @@ collections:
         fields:
           postId: { type: integer, required: true, references: main.posts.id }
           createdAt: { type: timestamp, required: true }
+        rules:
+          read: { owner: userId }
+          write: { owner: userId }
   posts:
     description: Live counters for a post, updated by the server.
     access: client
