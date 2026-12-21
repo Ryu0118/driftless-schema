@@ -243,11 +243,38 @@ struct KotlinValidationPipelineTests {
         #expect(TestSupport.codes(diagnostics) == [.identifierInvalid])
     }
 
-    // kills: the same rules rejected for Swift and TypeScript, where a group named `string` is fine
-    @Test func theSameRulesAreValidForSwiftAndTypeScript() throws {
-        let fs = ValidationProject.makeFS(rules: "version: 1\nfields:\n  string.x:\n    length: { max: 5, unit: grapheme }\n")
+    // kills: a Kotlin-only rejection (groups named like a Kotlin type that Swift and TypeScript do not reserve) leaking into Swift or TypeScript
+    @Test(arguments: ["boolean", "char", "list"])
+    func theSameRulesAreValidForSwiftAndTypeScript(_ group: String) throws {
+        let fs = ValidationProject.makeFS(rules: "version: 1\nfields:\n  \(group).x:\n    length: { max: 5, unit: grapheme }\n")
         let (pipeline, loaded) = try Example.load(fs)
         #expect(try pipeline.plan(config: loaded).files.count == 2)
+    }
+
+    // kills: the Swift standard-library shadowing check dropped, applied only to top-level groups, or reported with another code
+    @Test(arguments: ["string", "int", "bool", "case_iterable", "user.string"])
+    func groupNamedLikeASwiftStandardTypeIsInvalidForSwift(_ group: String) throws {
+        let fs = ValidationProject.makeFS(rules: "version: 1\nfields:\n  \(group).x:\n    length: { max: 5, unit: grapheme }\n")
+        let (pipeline, loaded) = try Example.load(fs)
+        let diagnostics = try #require(TestSupport.failure { () throws(Diagnostics) in try pipeline.plan(config: loaded) })
+        #expect(TestSupport.codes(diagnostics) == [.identifierInvalid])
+    }
+
+    // kills: the Swift-only rejection of `string` leaking into a TypeScript-only plan (TypeScript groups are property keys, not types)
+    @Test func groupNamedStringIsValidWhenOnlyTypeScriptIsGenerated() throws {
+        let config = """
+        version: 1
+        validation: schema/validation.yml
+        outputs:
+          typescript:
+            - path: generated/validation.generated.ts
+              namespace: schema
+              include: [validation]
+
+        """
+        let fs = ValidationProject.makeFS(config: config, rules: "version: 1\nfields:\n  string.x:\n    length: { max: 5, unit: grapheme }\n")
+        let (pipeline, loaded) = try Example.load(fs)
+        #expect(try pipeline.plan(config: loaded).files.count == 1)
     }
 
     // kills: a Kotlin file sharing the file with SQL accessors rendering Validation before them
