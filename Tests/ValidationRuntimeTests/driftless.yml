@@ -8,3 +8,8 @@ outputs:
       namespace: RuntimeFixture
       access: public
       include: [validation]
+  kotlin:
+    - path: Generated/Validation.generated.kt
+      package: driftless.runtime
+      namespace: RuntimeFixture
+      include: [validation]

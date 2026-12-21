@@ -29,4 +29,17 @@ struct GeneratedDriftTests {
         #expect(output.accessLevel == .public)
         #expect(output.scopes == [.validation])
     }
+
+    // kills: a fixture that stopped exercising the Kotlin output (wrong package, namespace, or path in driftless.yml)
+    @Test func fixtureConfigurationTargetsTheKotlinDriver() throws {
+        let pipeline = Pipeline(fileSystem: LocalFileSystem(rootDirectory: projectDirectory))
+        let config = try pipeline.loadConfig(at: ProjectPath("driftless.yml"))
+        let output = try #require(config.outputs.kotlin.first)
+        #expect(config.outputs.kotlin.count == 1)
+        #expect(try output.path == ProjectPath("Generated/Validation.generated.kt"))
+        #expect(output.packageName == "driftless.runtime")
+        #expect(output.namespace == "RuntimeFixture")
+        #expect(output.accessLevel == .public)
+        #expect(output.scopes == [.validation])
+    }
 }
