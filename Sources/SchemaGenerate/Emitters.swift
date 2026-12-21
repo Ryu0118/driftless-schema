@@ -211,8 +211,13 @@ public enum KotlinAccessorEmitter {
     /// Like `emit(model:options:)`; with the `validation` scope, also emits `validation` under
     /// `Validation` (an empty rule set when `validation` is `nil`).
     public static func emit(model: SchemaModel, validation: ValidationSchema?, options: KotlinAccessorOptions) throws(Diagnostics) -> GeneratedFile {
-        _ = (model, validation)
-        return GeneratedFile(path: options.path, contents: "")
+        var writer = KotlinWriter(accessLevel: options.accessLevel)
+        let tree = AccessorTree(model: model, validation: validation, scopes: options.scopes)
+        let contents = writer.render(tree, packageName: options.packageName, namespace: options.namespace)
+        if !writer.issues.errors.isEmpty {
+            throw Diagnostics(writer.issues.errors)
+        }
+        return GeneratedFile(path: options.path, contents: contents)
     }
 }
 
