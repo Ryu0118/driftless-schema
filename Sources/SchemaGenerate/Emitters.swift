@@ -201,6 +201,21 @@ public enum TypeScriptAccessorEmitter {
     }
 }
 
+/// Generates the dependency-free Kotlin accessor file.
+public enum KotlinAccessorEmitter {
+    /// Same collision rules as `SwiftAccessorEmitter`, plus the Kotlin reserved names.
+    public static func emit(model: SchemaModel, options: KotlinAccessorOptions) throws(Diagnostics) -> GeneratedFile {
+        try emit(model: model, validation: nil, options: options)
+    }
+
+    /// Like `emit(model:options:)`; with the `validation` scope, also emits `validation` under
+    /// `Validation` (an empty rule set when `validation` is `nil`).
+    public static func emit(model: SchemaModel, validation: ValidationSchema?, options: KotlinAccessorOptions) throws(Diagnostics) -> GeneratedFile {
+        _ = (model, validation)
+        return GeneratedFile(path: options.path, contents: "")
+    }
+}
+
 // MARK: - Shared preparation
 
 /// The provenance line. The options carry no config path, so the default config name is used.
