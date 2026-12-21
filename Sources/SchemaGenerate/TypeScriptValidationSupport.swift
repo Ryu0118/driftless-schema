@@ -7,6 +7,10 @@ enum TypeScriptValidationSupport {
         "driftlessRule", "driftlessSegmenter", "driftlessTrimming",
     ]
 
+    /// Globals the helpers use as values; the `namespace` may not take one, since the exported
+    /// `const` would hide it from them.
+    static let globalNames = ["Array", "Intl", "RegExp", "undefined"]
+
     /// The lines, at module level.
     static let lines: [String] = [
         "/** Why `ValidationRule.validate` rejected a value. The length is checked before the pattern. */",
