@@ -75,7 +75,7 @@ A field key is one or more segments joined by `.`. Each segment matches `[A-Za-z
 
 A key cannot also be the prefix of another key: `user` and `user.name` together fail with `validation-name-conflict`, because `user` would have to be both a rule and a group of rules.
 
-Fields are emitted in a fixed order: siblings are sorted by segment, by Unicode scalar value (so `Zeta` comes before `alpha`), independently of the order in the file.
+Fields are emitted in a fixed order: siblings are sorted by segment, by Unicode scalar value (so `Zeta` comes before `alpha`), independently of the order in the file. Rules and subgroups of one group are sorted together, so they interleave by name.
 
 ## Evaluation
 
@@ -148,7 +148,7 @@ Matching is case-sensitive and works on code points: `[^x]{2}` matches `"e\u{301
 
 ## Error codes
 
-All problems in the file are reported together, each with the line of the offending key or value. They are input errors and exit with code **2**.
+All problems in the file are reported together, each with the line of the offending key or value. They are input errors and exit with code **2**. A `validation` path that cannot be read fails with `file-read-failed` (exit 4).
 
 | Problem | Error code | Line |
 |---|---|---|
@@ -551,7 +551,7 @@ export const schema = {
 } as const;
 ```
 
-When a file includes other scopes as well, the `Validation` enum follows the `SQL` enum (or the last collection), separated by one blank line, and in TypeScript the module-level types and helpers sit between the provenance comment and `export const`, with the `validation` property last in the object. With `access: package` or `access: internal`, that keyword replaces every `public`. A file whose rules are empty (`fields: {}`) still contains the shared types; in TypeScript its property is `validation: {},`.
+When a file includes other scopes as well, the `Validation` enum follows the `SQL` enum (or the last collection), separated by one blank line, and in TypeScript the module-level types and helpers sit between the provenance comment and `export const`, with the `validation` property last in the object. With `access: package` or `access: internal`, that keyword replaces every `public`. A file whose rules are empty (`fields: {}`) still contains the shared types: in Swift the `Validation` enum starts directly with `Failure`, and in TypeScript the property is `validation: {},`.
 
 ## Cross-language guarantees
 

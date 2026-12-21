@@ -83,7 +83,7 @@ outputs:
 
 | Rule | Error code |
 |---|---|
-| The file is missing or unreadable | `config-invalid-value` |
+| `driftless.yml` itself is missing or unreadable (a missing input file such as `validation.yml` is `file-read-failed`, exit 4) | `config-invalid-value` |
 | The file is not valid YAML | `config-invalid-yaml` |
 | A key is unknown, or a required key is missing | `config-unknown-key`, `config-missing-key` |
 | `version` is not 1 | `config-unsupported-version` |
