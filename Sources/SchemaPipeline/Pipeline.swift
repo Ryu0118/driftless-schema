@@ -49,7 +49,7 @@ public struct Pipeline: Sendable {
         let built = try ModelBuilder(fileSystem: fileSystem, config: config, adopting: adopting).buildWithManagedRules()
         return try OutputPlanner(
             model: built.model, outputs: config.outputs, scope: scope, managedRules: built.managedRules,
-            rulesGuard: built.rulesGuard, warnings: built.warnings
+            rulesGuard: built.rulesGuard, warnings: built.warnings, validation: built.validation
         ).plan()
     }
 

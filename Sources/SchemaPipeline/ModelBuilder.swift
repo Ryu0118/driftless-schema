@@ -23,6 +23,8 @@ struct ModelBuilder {
         /// The predicate fingerprints and unmanaged `allow`s when `firestore.manageRules` is on.
         let rulesGuard: RulesGuard?
         let warnings: [DriftlessWarning]
+        /// The field rules when `validation` is configured.
+        var validation: ValidationSchema?
     }
 
     /// Like `build`, plus the updated rules file and its guard when `firestore.manageRules` is on,
@@ -38,6 +40,7 @@ struct ModelBuilder {
         }
         let declared = readOverlay(collector: &collector)
         let (firestore, managed, warnings) = readFirestore(collector: &collector)
+        let validation = readValidation(collector: &collector)
         let sourcesLoaded = derived.count == config.databases.count
             && (config.relations == nil || declared != nil)
             && (config.firestore == nil || firestore != nil)
@@ -54,7 +57,9 @@ struct ModelBuilder {
         }
         try collector.throwIfFailed()
         let model = SchemaModel(databases: derived.map(\.database), firestore: firestore, relations: relations)
-        return Built(model: model, managedRules: managed?.file, rulesGuard: managed?.rulesGuard, warnings: warnings)
+        return Built(
+            model: model, managedRules: managed?.file, rulesGuard: managed?.rulesGuard, warnings: warnings, validation: validation
+        )
     }
 
     // MARK: SQL databases
@@ -118,7 +123,16 @@ struct ModelBuilder {
         return scalars.first != "." && scalars.count > suffix.count && Array(scalars.suffix(suffix.count)) == suffix
     }
 
-    // MARK: Overlay and Firestore
+    // MARK: Overlay, validation, and Firestore
+
+    private func readValidation(collector: inout DiagnosticCollector) -> ValidationSchema? {
+        guard let file = config.validation, let text = readText(at: file, collector: &collector) else {
+            return nil
+        }
+        return collector.runAll { () throws(Diagnostics) in
+            try ValidationSchemaParser.parse(yaml: text, file: file)
+        }
+    }
 
     private func readOverlay(collector: inout DiagnosticCollector) -> [DeclaredRelation]? {
         guard let file = config.relations, let text = readText(at: file, collector: &collector) else {
