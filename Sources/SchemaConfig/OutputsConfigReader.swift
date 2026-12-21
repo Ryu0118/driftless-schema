@@ -5,7 +5,7 @@ import SchemaCore
 enum OutputsConfigReader {
     /// Returns the outputs, or `nil` when any value is invalid (already reported).
     static func read(_ node: Node, context: ScopeContext, reader: inout YAMLReader) -> OutputsConfig? {
-        let keys = ["model", "swift", "typescript", "diagrams"]
+        let keys = ["model", "swift", "typescript", "kotlin", "diagrams"]
         guard let section = reader.mapping(node, allowed: keys, required: [], what: "outputs") else {
             return nil
         }
@@ -23,7 +23,10 @@ enum OutputsConfigReader {
         let typeScript = section.value("typescript").map { readList($0, what: "typescript", reader: &reader) { node, reader in
             AccessorConfigReader.readTypeScript(node, context: context, reader: &reader)
         } } ?? []
-        for case let entry? in (swift ?? []) + (typeScript ?? []) {
+        let kotlin = section.value("kotlin").map { readList($0, what: "kotlin", reader: &reader) { node, reader in
+            AccessorConfigReader.readKotlin(node, context: context, reader: &reader)
+        } } ?? []
+        for case let entry? in (swift ?? []) + (typeScript ?? []) + (kotlin ?? []) {
             claimed += entry.path.map { [($0, entry.pathLine)] } ?? []
         }
         if let diagramsNode = section.value("diagrams") {
@@ -31,11 +34,16 @@ enum OutputsConfigReader {
             valid = valid && outputs.diagrams != nil
         }
         OutputPathValidator.validate(claimed, diagramDirectory: outputs.diagrams?.directory, reader: &reader)
-        guard valid, let swiftOptions = swift.flatMap(swiftOptions), let typeScriptOptions = typeScript.flatMap(typeScriptOptions) else {
+        guard valid,
+              let swiftOptions = swift.flatMap(swiftOptions),
+              let typeScriptOptions = typeScript.flatMap(typeScriptOptions),
+              let kotlinOptions = kotlin.flatMap(kotlinOptions)
+        else {
             return nil
         }
         outputs.swift = swiftOptions
         outputs.typeScript = typeScriptOptions
+        outputs.kotlin = kotlinOptions
         return outputs
     }
 
@@ -72,6 +80,25 @@ enum OutputsConfigReader {
                 return nil
             }
             result.append(TypeScriptAccessorOptions(path: path, namespace: namespace, scopes: scopes))
+        }
+        return result
+    }
+
+    private static func kotlinOptions(_ entries: [AccessorConfigReader.Entry?]) -> [KotlinAccessorOptions]? {
+        var result: [KotlinAccessorOptions] = []
+        for entry in entries {
+            guard let entry, let path = entry.path, let packageName = entry.packageName, let namespace = entry.namespace,
+                  let accessLevel = entry.kotlinAccessLevel, let scopes = entry.scopes
+            else {
+                return nil
+            }
+            result.append(KotlinAccessorOptions(
+                path: path,
+                packageName: packageName,
+                namespace: namespace,
+                accessLevel: accessLevel,
+                scopes: scopes
+            ))
         }
         return result
     }
