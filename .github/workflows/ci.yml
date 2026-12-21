@@ -32,3 +32,6 @@ jobs:
 
       - name: Test
         run: mise run test
+
+      - name: Test generated Kotlin
+        run: mise run test-kotlin
