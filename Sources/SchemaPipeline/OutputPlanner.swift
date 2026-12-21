@@ -37,6 +37,11 @@ struct OutputPlanner {
                     try [TypeScriptAccessorEmitter.emit(model: model, validation: validation, options: options)]
                 } ?? []
             }
+            for options in outputs.kotlin {
+                files += collector.runAll { () throws(Diagnostics) in
+                    try [KotlinAccessorEmitter.emit(model: model, validation: validation, options: options)]
+                } ?? []
+            }
         }
         var plannedGuard: RulesGuard?
         if scope.contains(.rules), let managedRules {
