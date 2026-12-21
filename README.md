@@ -2,22 +2,23 @@
 
 **Define your schema in files, and the code and the diagrams generated from them can never drift.**
 
-Keep the schema in files you already commit (SQLite / Cloudflare D1 migrations, a Firestore layout in YAML, security rules). driftless generates typed Swift and TypeScript accessors, shared text-field validation rules, a canonical JSON model, and ER diagrams from them, and `driftless check` fails CI when any generated file is stale. No more `"users"` and `"post_id"` string literals scattered through application code.
+Keep the schema in files you already commit (SQLite / Cloudflare D1 migrations, a Firestore layout in YAML, security rules). driftless generates typed Swift, TypeScript, and Kotlin accessors, shared text-field validation rules, a canonical JSON model, and ER diagrams from them, and `driftless check` fails CI when any generated file is stale. No more `"users"` and `"post_id"` string literals scattered through application code.
 
 ```text
 db/*/migrations/*.sql ─┐                        ┌─► schema.json                (canonical model)
 drizzle-kit export ────┤                        ├─► Schema.generated.swift     (Swift accessors)
 relations.yml ─────────┼─► driftless generate ──┼─► schema.generated.ts        (TypeScript accessors)
-firestore-schema.yml ──┤                        └─► diagrams/*.html            (ER diagrams)
-firestore.rules ───────┤   driftless check ────► exit 1 when a committed output is stale
-validation.yml ────────┘   (field rules: constants and validate() in the Swift and TypeScript files)
+firestore-schema.yml ──┤                        ├─► Schema.kt                  (Kotlin accessors)
+firestore.rules ───────┤                        └─► diagrams/*.html            (ER diagrams)
+validation.yml ────────┘   driftless check ────► exit 1 when a committed output is stale
+                           (field rules: constants and validate() in the Swift, TypeScript, and Kotlin files)
 ```
 
 ## Features
 
 - 🧬 **One source, nothing to drift** — code and diagrams are generated from the schema files, so they always match them, and CI fails the moment a committed output is stale
-- 🏷️ **No string literals in code** — generated Swift and TypeScript constants and path builders for every table, column, collection, and field; a rename becomes a compile error
-- ✅ **One set of field rules for every client** — text-field limits and patterns are written once in YAML and generated as constants plus a `validate` function for Swift and TypeScript, so the app and the server always enforce the same rules
+- 🏷️ **No string literals in code** — generated Swift, TypeScript, and Kotlin constants and path builders for every table, column, collection, and field; a rename becomes a compile error
+- ✅ **One set of field rules for every client** — text-field limits and patterns are written once in YAML and generated as constants plus a `validate` function for Swift, TypeScript, and Kotlin, so the iOS app, the Android app, and the server always enforce the same rules
 - 🗺️ **Diagrams that are always current** — SQL and Firestore relations as static, self-contained HTML, regenerated with the schema instead of redrawn by hand
 
 ## Installation
@@ -44,7 +45,7 @@ Or from source: `swift build -c release` (needs Swift 6; on Linux also `libsqlit
 
 ```sh
 cd examples/blog
-driftless generate   # writes schema.json, Swift, TypeScript, diagrams
+driftless generate   # writes schema.json, Swift, TypeScript, Kotlin, diagrams
 driftless check      # exit 0: everything is current
 ```
 
@@ -108,6 +109,10 @@ outputs:
     - path: generated/ts/schema.generated.ts
       namespace: schema
       include: [firestore, "sql:main"]
+  kotlin:
+    - path: generated/kotlin/Schema.kt
+      package: com.example.blog
+      include: [firestore, "sql:main"]
   diagrams:
     directory: generated/diagrams
     title: Blog schema
@@ -137,7 +142,12 @@ const comments = schema.sql.main.comments;
 const query = `SELECT ${comments.column.body} FROM ${comments.table} WHERE ${comments.column.userId} = ?`;
 ```
 
-The accessors import no SDK, so one file works in an app, a server, and a test target. See [generated output](docs/generated-output.md) for the model JSON and the full Swift and TypeScript shapes.
+```kotlin
+db.document(Schema.Users.documentPath(userId = uid))
+    .update(Schema.Users.Field.settingsTheme, "dark")
+```
+
+The accessors import no SDK, so one file works in an app, a server, and a test target. See [generated output](docs/generated-output.md) for the model JSON and the full Swift, TypeScript, and Kotlin shapes.
 
 Diagrams are one static HTML page per database and one for Firestore, split automatically when large:
 
