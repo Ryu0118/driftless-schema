@@ -6,7 +6,8 @@ An app often checks the same text field in several places: a length limit and an
 
 ```text
 validation.yml ──► driftless generate ──┬─► Swift:      Schema.Validation.User.displayName.validate(text)
-                                         └─► TypeScript: schema.validation.user.displayName.validate(text)
+                                         ├─► TypeScript: schema.validation.user.displayName.validate(text)
+                                         └─► Kotlin:     Schema.Validation.User.displayName.validate(text)
 ```
 
 The rules are defined independently of any language: every step below is specified in Unicode code points, so a value gives the same result in every generated language (see [cross-language guarantees](#cross-language-guarantees) for the exceptions).
@@ -28,6 +29,10 @@ outputs:
   typescript:
     - path: generated/validation.generated.ts
       namespace: schema
+      include: [validation]
+  kotlin:
+    - path: generated/Validation.generated.kt
+      package: com.example.schema
       include: [validation]
 ```
 
@@ -165,36 +170,37 @@ Generating the accessors adds the usual naming checks: two keys whose segments m
 
 ## Naming
 
-The rules live under one member of the accessor root, after the Firestore collections and the `SQL` / `sql` member: `Validation` in Swift and `validation` in TypeScript. Each segment of a field key except the last becomes a nested group; the last segment names the rule.
+The rules live under one member of the accessor root, after the Firestore collections and the `SQL` / `sql` member: `Validation` in Swift and Kotlin, and `validation` in TypeScript. Each segment of a field key except the last becomes a nested group; the last segment names the rule.
 
-| Field key | Swift | TypeScript |
+| Field key | Swift and Kotlin | TypeScript |
 |---|---|---|
 | `user.displayName` | `Schema.Validation.User.displayName` | `schema.validation.user.displayName` |
 | `book.title` | `Schema.Validation.Book.title` | `schema.validation.book.title` |
 | `email` | `Schema.Validation.email` | `schema.validation.email` |
 | `user.profile.display_name` | `Schema.Validation.User.Profile.displayName` | `schema.validation.user.profile.displayName` |
 
-Names are converted with the same fixed rules as the other accessors (see [generated output](generated-output.md#typescript-accessors)): a Swift group is an UpperCamelCase `enum`, a Swift rule is a lowerCamelCase `static let` (back-quoted when it is a keyword, such as `` `default` ``), and a TypeScript group or rule is a lowerCamelCase property key.
+Names are converted with the same fixed rules as the other accessors (see [generated output](generated-output.md#typescript-accessors)): a Swift group is an UpperCamelCase `enum`, a Swift rule is a lowerCamelCase `static let` (back-quoted when it is a keyword, such as `` `default` ``), a Kotlin group is an UpperCamelCase `object`, a Kotlin rule is a lowerCamelCase `val` (back-quoted when it is a hard keyword, such as `` `in` ``), and a TypeScript group or rule is a lowerCamelCase property key.
 
 The members of one group (its rules and its subgroups together) are compared by their lowerCamelCase identifier. Two that map to the same identifier fail with `identifier-collision`. In addition:
 
 - **Swift.** No group, at any depth, may map to `Rule`, `Failure`, `LengthUnit`, or `Normalization`, the names of the shared types (`identifier-collision`), and a group that maps to `Type`, `Self`, `Any`, or `Protocol` fails with `identifier-invalid`. With `validation` included, a root collection that maps to `Validation` fails with `identifier-collision`, as one that maps to `SQL` does.
 - **TypeScript.** With `validation` included, a root collection that maps to `validation` fails with `identifier-collision`, and the `namespace` may not be one of the module-level helper names `driftlessIsWhitespace`, `driftlessIsNewline`, `driftlessTrimming`, `driftlessNormalize`, `driftlessLength`, `driftlessSegmenter`, or `driftlessRule` (`identifier-invalid`).
+- **Kotlin.** No group, at any depth, may map to `Failure`, `LengthUnit`, `Normalization`, `Rule`, or `ValidationResult`, the names of the shared types (`identifier-collision`). With `validation` included, a root collection that maps to `Validation` fails with `identifier-collision`. The Kotlin names that no object may take (`Boolean`, `Char`, `Int`, `List`, `Regex`, `String`) apply to groups as well; see [Kotlin accessors](generated-output.md#kotlin-accessors).
 
 ## Generated output
 
 Every rule is a value with its constants and two functions:
 
-| Member | Swift type | TypeScript type | Value |
-|---|---|---|---|
-| `field` | `String` | `string` | The field key, such as `"user.displayName"`. |
-| `normalize` | `[Normalization]` | `readonly ValidationNormalization[]` | The steps, in order. |
-| `minLength` | `Int` | `number` | `min`, or `0` when the rule has no length. |
-| `maxLength` | `Int?` | `number \| null` | `max`, or none. |
-| `lengthUnit` | `LengthUnit?` | `ValidationLengthUnit \| null` | `unit`, or none when the rule has no length. |
-| `pattern` | `String?` | `string \| null` | The pattern as written, or none. |
-| `normalized(value)` | `(String) -> String` | `(value: string) => string` | The value after the `normalize` steps. |
-| `validate(value)` | `(String) -> Result<String, Failure>` | `(value: string) => ValidationResult` | The [evaluation](#evaluation). |
+| Member | Swift type | TypeScript type | Kotlin type | Value |
+|---|---|---|---|---|
+| `field` | `String` | `string` | `String` | The field key, such as `"user.displayName"`. |
+| `normalize` | `[Normalization]` | `readonly ValidationNormalization[]` | `List<Normalization>` | The steps, in order. |
+| `minLength` | `Int` | `number` | `Int` | `min`, or `0` when the rule has no length. |
+| `maxLength` | `Int?` | `number \| null` | `Int?` | `max`, or none. |
+| `lengthUnit` | `LengthUnit?` | `ValidationLengthUnit \| null` | `LengthUnit?` | `unit`, or none when the rule has no length. |
+| `pattern` | `String?` | `string \| null` | `String?` | The pattern as written, or none. |
+| `normalized(value)` | `(String) -> String` | `(value: string) => string` | `(String) -> String` | The value after the `normalize` steps. |
+| `validate(value)` | `(String) -> Result<String, Failure>` | `(value: string) => ValidationResult` | `(String) -> ValidationResult` | The [evaluation](#evaluation). |
 
 Use the constants for the UI (a character counter, a `maxLength` on an input) and `validate` wherever a value is accepted:
 
@@ -217,7 +223,18 @@ if (!result.ok) {
 await save(result.value);
 ```
 
-Both files are deterministic: the same YAML produces the same bytes, with fields in the [fixed order](#field-keys).
+```kotlin
+when (val result = Schema.Validation.User.displayName.validate(text)) {
+    is Schema.Validation.ValidationResult.Ok -> save(result.value)
+    is Schema.Validation.ValidationResult.Invalid -> when (result.reason) {
+        Schema.Validation.Failure.TooShort, Schema.Validation.Failure.TooLong ->
+            showLengthError(max = Schema.Validation.User.displayName.maxLength)
+        Schema.Validation.Failure.PatternMismatch -> showFormatError()
+    }
+}
+```
+
+Every file is deterministic: the same YAML produces the same bytes, with fields in the [fixed order](#field-keys).
 
 ### Swift
 
@@ -229,6 +246,16 @@ Both files are deterministic: the same YAML produces the same bytes, with fields
 
 - The file has no imports. The shared types are exported at module level (`ValidationRule`, `ValidationResult`, `ValidationFailure`, `ValidationLengthUnit`, `ValidationNormalization`), and the helpers are module-level functions prefixed with `driftless`, which are not exported.
 - The `grapheme` unit uses `Intl.Segmenter`, so type checking needs `lib` `ES2022` or later; the segmenter is created on first use. Patterns are compiled once per rule with `new RegExp(pattern, "u")`.
+
+### Kotlin
+
+- The file has no imports and uses only the Kotlin standard library on the JVM (`String.codePointCount`, `String.offsetByCodePoints`, and `java.util.regex` through `kotlin.text.Regex`), so it targets Kotlin/JVM and Android, not Kotlin Multiplatform common code. It compiles without warnings in explicit API mode (`-Xexplicit-api=strict`).
+- Every declaration uses the output's `access` level (`public` or `internal`), except the `private` helpers inside `Rule`.
+- `Failure`, `LengthUnit`, and `Normalization` are `enum class`es whose entries are UpperCamelCase (`Failure.TooShort`, `LengthUnit.CodePoint`); each entry's `rawValue` is the name used in `validation.yml` and in the other languages (`"tooShort"`, `"codePoint"`). `Rule` is a `data class`, so two rules with the same constants are equal. `validate` returns the sealed interface `ValidationResult`: `ValidationResult.Ok(value)` with the normalized value, or `ValidationResult.Invalid(reason)` with a `Failure`.
+- `trim` and `trimNewlines` compare each UTF-16 unit with the code points listed [above](#normalization-steps); every one of them is in the Basic Multilingual Plane, so this is the same as comparing code points.
+- `lowercase` applies `String.lowercase()` (which uses `Locale.ROOT`) to each code point on its own. This gives the full mapping without context rules: `"İ"` becomes `"i̇"` and a lone `"Σ"` becomes `"σ"`. `Character.toLowerCase(codePoint)` is not used, because it applies the simple mapping only and turns `"İ"` into `"i"`.
+- The `grapheme` unit counts the matches of the regular expression `\X` (an extended grapheme cluster in `java.util.regex`), and `codePoint` uses `String.codePointCount`, `utf16` uses `String.length`. See [cross-language guarantees](#cross-language-guarantees) for the Java versions that count graphemes correctly.
+- The pattern is compiled once per rule, on the first `validate` call, with `Regex(pattern)` and no options, and the whole normalized value must match it (`Regex.matches`). `java.util.regex` lets `$` match before a final line terminator, but a whole match must also consume that terminator, so `"a\n"` does not match `^a$`, as in Swift and TypeScript. The compiled pattern is not part of `equals`.
 
 ### Complete output
 
@@ -551,15 +578,180 @@ export const schema = {
 } as const;
 ```
 
-When a file includes other scopes as well, the `Validation` enum follows the `SQL` enum (or the last collection), separated by one blank line, and in TypeScript the module-level types and helpers sit between the provenance comment and `export const`, with the `validation` property last in the object. With `access: package` or `access: internal`, that keyword replaces every `public`. A file whose rules are empty (`fields: {}`) still contains the shared types: in Swift the `Validation` enum starts directly with `Failure`, and in TypeScript the property is `validation: {},`.
+and `generated/Validation.generated.kt` is exactly:
+
+```kotlin
+// Generated by driftless from driftless.yml. Do not edit.
+
+package com.example.schema
+
+public object Schema {
+    public object Validation {
+        public object Book {
+            public val title: Rule = Rule(
+                field = "book.title",
+                normalize = listOf(),
+                minLength = 1,
+                maxLength = 100,
+                lengthUnit = LengthUnit.Grapheme,
+                pattern = null,
+            )
+        }
+
+        public object User {
+            public val bio: Rule = Rule(
+                field = "user.bio",
+                normalize = listOf(Normalization.TrimNewlines),
+                minLength = 0,
+                maxLength = 160,
+                lengthUnit = LengthUnit.Grapheme,
+                pattern = null,
+            )
+
+            public val displayName: Rule = Rule(
+                field = "user.displayName",
+                normalize = listOf(Normalization.Trim),
+                minLength = 1,
+                maxLength = 20,
+                lengthUnit = LengthUnit.Grapheme,
+                pattern = null,
+            )
+
+            public val handle: Rule = Rule(
+                field = "user.handle",
+                normalize = listOf(Normalization.Lowercase),
+                minLength = 0,
+                maxLength = null,
+                lengthUnit = null,
+                pattern = "^[a-z0-9_]{1,20}\$",
+            )
+        }
+
+        /** Why [Rule.validate] rejected a value. The length is checked before the pattern. */
+        public enum class Failure(public val rawValue: String) {
+            TooShort("tooShort"),
+            TooLong("tooLong"),
+            PatternMismatch("patternMismatch"),
+        }
+
+        /** The unit a length bound counts in. */
+        public enum class LengthUnit(public val rawValue: String) {
+            Grapheme("grapheme"),
+            CodePoint("codePoint"),
+            Utf16("utf16"),
+        }
+
+        /** A normalization step, applied in order before any check. */
+        public enum class Normalization(public val rawValue: String) {
+            Trim("trim"),
+            TrimNewlines("trimNewlines"),
+            Lowercase("lowercase"),
+        }
+
+        /** The rule of one field: normalize, then check the length, then the pattern. */
+        public data class Rule(
+            /** The field key in the validation file, such as `user.displayName`. */
+            public val field: String,
+            /** Applied in order before any check. */
+            public val normalize: List<Normalization>,
+            /** The minimum length in [lengthUnit]; `0` when there is no minimum. */
+            public val minLength: Int,
+            /** The maximum length in [lengthUnit], or `null` when there is no maximum. */
+            public val maxLength: Int?,
+            /** The unit of [minLength] and [maxLength], or `null` when the rule has no length. */
+            public val lengthUnit: LengthUnit?,
+            /** The anchored pattern the whole normalized value must match, or `null`. */
+            public val pattern: String?,
+        ) {
+            private val regex: Regex? by lazy { pattern?.let { Regex(it) } }
+
+            /** [value] after every [normalize] step, in order. */
+            public fun normalized(value: String): String {
+                var result = value
+                for (step in normalize) {
+                    result = when (step) {
+                        Normalization.Trim -> result.trim { isWhitespace(it) }
+                        Normalization.TrimNewlines -> result.trim { it == '\n' || it == '\r' }
+                        Normalization.Lowercase -> lowercased(result)
+                    }
+                }
+                return result
+            }
+
+            /** The normalized value, or the first check it fails. */
+            public fun validate(value: String): ValidationResult {
+                val result = normalized(value)
+                if (lengthUnit != null) {
+                    val length = length(result, lengthUnit)
+                    if (length < minLength) {
+                        return ValidationResult.Invalid(Failure.TooShort)
+                    }
+                    if (maxLength != null && length > maxLength) {
+                        return ValidationResult.Invalid(Failure.TooLong)
+                    }
+                }
+                val regex = regex
+                if (regex != null && !regex.matches(result)) {
+                    return ValidationResult.Invalid(Failure.PatternMismatch)
+                }
+                return ValidationResult.Ok(result)
+            }
+
+            private companion object {
+                private val graphemeCluster: Regex = Regex("\\X")
+
+                private fun isWhitespace(char: Char): Boolean = when (char.code) {
+                    in 0x09..0x0D, 0x20, 0x85, 0xA0, 0x1680, in 0x2000..0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000 -> true
+                    else -> false
+                }
+
+                private fun lowercased(value: String): String = buildString {
+                    var index = 0
+                    while (index < value.length) {
+                        val end = value.offsetByCodePoints(index, 1)
+                        append(value.substring(index, end).lowercase())
+                        index = end
+                    }
+                }
+
+                private fun length(value: String, unit: LengthUnit): Int = when (unit) {
+                    LengthUnit.Grapheme -> graphemeCluster.findAll(value).count()
+                    LengthUnit.CodePoint -> value.codePointCount(0, value.length)
+                    LengthUnit.Utf16 -> value.length
+                }
+            }
+        }
+
+        /** The normalized value, or the first check it fails. */
+        public sealed interface ValidationResult {
+            /** The value passed every check; [value] is the normalized value to store. */
+            public data class Ok(public val value: String) : ValidationResult
+
+            /** The value failed the check named by [reason]. */
+            public data class Invalid(public val reason: Failure) : ValidationResult
+        }
+    }
+}
+```
+
+When a file includes other scopes as well, the `Validation` enum follows the `SQL` enum (or the last collection), separated by one blank line, and in TypeScript the module-level types and helpers sit between the provenance comment and `export const`, with the `validation` property last in the object; in Kotlin the `Validation` object follows the `SQL` object (or the last collection), separated by one blank line. With `access: package` or `access: internal` (Swift), or `access: internal` (Kotlin), that keyword replaces every `public`. A file whose rules are empty (`fields: {}`) still contains the shared types: in Swift the `Validation` enum starts directly with `Failure`, in Kotlin the `Validation` object starts directly with the documentation comment of `Failure`, and in TypeScript the property is `validation: {},`.
 
 ## Cross-language guarantees
 
-Normalization, the `codePoint` and `utf16` units, and patterns in the portable subset behave identically in Swift and TypeScript, because each is specified in code points and emitted as explicit code instead of a platform helper (`String.trim()` in JavaScript, for example, removes U+FEFF but keeps U+0085, while the generated `trim` keeps U+FEFF and removes U+0085).
+Normalization, the `codePoint` and `utf16` units, and patterns in the portable subset behave identically in Swift, TypeScript, and Kotlin, because each is specified in code points and emitted as explicit code instead of a platform helper (`String.trim()` in JavaScript, for example, removes U+FEFF but keeps U+0085, while the generated `trim` keeps U+FEFF and removes U+0085).
 
 Two steps depend on the Unicode version of the runtime, not on driftless:
 
-- **`grapheme`** follows the grapheme rules of the Swift standard library and of the JavaScript engine's `Intl.Segmenter`. Emoji added in a newer Unicode version than one runtime knows may count differently there.
+- **`grapheme`** follows the grapheme rules of the Swift standard library, of the JavaScript engine's `Intl.Segmenter`, and of `java.util.regex` (`\X`). Emoji added in a newer Unicode version than one runtime knows may count differently there.
 - **`lowercase`** uses each runtime's Unicode case tables. Letters added in a newer Unicode version may not be mapped by an older runtime.
 
-Kotlin output is not available yet. The semantics above are written in code points so that a later Kotlin emitter can follow them exactly (Java's `String.toLowerCase` applies the final-sigma rule, for example, so it would lowercase one code point at a time as well).
+The Java version matters more for `grapheme` than the Swift or JavaScript version does, because older JDKs implement older grapheme rules:
+
+| JDK | `\X` (used by the generated code) | `java.text.BreakIterator` (not used) |
+|---|---|---|
+| 11 | Wrong for emoji ZWJ sequences and flags (`"👨‍👩‍👧"` counts 3) | Wrong for emoji ZWJ sequences, flags, and skin tones |
+| 17 | Correct for emoji ZWJ sequences, flags, skin tones, and combining marks | Wrong for emoji ZWJ sequences, flags, and skin tones (`"👨‍👩‍👧"` counts 5) |
+| 21 | Correct; Unicode 15.0 rules | Correct; Unicode 15.0 rules |
+| 24 | Correct; Unicode 16.0 rules | Correct; Unicode 16.0 rules |
+
+So the Kotlin output needs JDK 17 or later on the JVM for the results in [length units](#length-units). The Unicode 15.1 rule that keeps an Indic conjunct together is newer than JDK 21: `"\u0915\u094D\u0937"` (क्ष) counts 2 graphemes on JDK 17 and 21, and 1 on JDK 24 and in a current Swift. On Android, `java.util.regex` is backed by ICU, so `\X` follows the ICU version of the device; this was not measured.
