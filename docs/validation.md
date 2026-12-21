@@ -163,3 +163,403 @@ All problems in the file are reported together, each with the line of the offend
 
 Generating the accessors adds the usual naming checks: two keys whose segments map to the same identifier in one scope (`user.display_name` and `user.displayName`) fail with `identifier-collision`, and a segment that cannot become a name fails with `identifier-invalid`. See [naming](#naming).
 
+## Naming
+
+The rules live under one member of the accessor root, after the Firestore collections and the `SQL` / `sql` member: `Validation` in Swift and `validation` in TypeScript. Each segment of a field key except the last becomes a nested group; the last segment names the rule.
+
+| Field key | Swift | TypeScript |
+|---|---|---|
+| `user.displayName` | `Schema.Validation.User.displayName` | `schema.validation.user.displayName` |
+| `book.title` | `Schema.Validation.Book.title` | `schema.validation.book.title` |
+| `email` | `Schema.Validation.email` | `schema.validation.email` |
+| `user.profile.display_name` | `Schema.Validation.User.Profile.displayName` | `schema.validation.user.profile.displayName` |
+
+Names are converted with the same fixed rules as the other accessors (see [generated output](generated-output.md#typescript-accessors)): a Swift group is an UpperCamelCase `enum`, a Swift rule is a lowerCamelCase `static let` (back-quoted when it is a keyword, such as `` `default` ``), and a TypeScript group or rule is a lowerCamelCase property key.
+
+The members of one group (its rules and its subgroups together) are compared by their lowerCamelCase identifier. Two that map to the same identifier fail with `identifier-collision`. In addition:
+
+- **Swift.** No group, at any depth, may map to `Rule`, `Failure`, `LengthUnit`, or `Normalization`, the names of the shared types (`identifier-collision`), and a group that maps to `Type`, `Self`, `Any`, or `Protocol` fails with `identifier-invalid`. With `validation` included, a root collection that maps to `Validation` fails with `identifier-collision`, as one that maps to `SQL` does.
+- **TypeScript.** With `validation` included, a root collection that maps to `validation` fails with `identifier-collision`, and the `namespace` may not be one of the module-level helper names `driftlessIsWhitespace`, `driftlessIsNewline`, `driftlessTrimming`, `driftlessNormalize`, `driftlessLength`, `driftlessSegmenter`, or `driftlessRule` (`identifier-invalid`).
+
+## Generated output
+
+Every rule is a value with its constants and two functions:
+
+| Member | Swift type | TypeScript type | Value |
+|---|---|---|---|
+| `field` | `String` | `string` | The field key, such as `"user.displayName"`. |
+| `normalize` | `[Normalization]` | `readonly ValidationNormalization[]` | The steps, in order. |
+| `minLength` | `Int` | `number` | `min`, or `0` when the rule has no length. |
+| `maxLength` | `Int?` | `number \| null` | `max`, or none. |
+| `lengthUnit` | `LengthUnit?` | `ValidationLengthUnit \| null` | `unit`, or none when the rule has no length. |
+| `pattern` | `String?` | `string \| null` | The pattern as written, or none. |
+| `normalized(value)` | `(String) -> String` | `(value: string) => string` | The value after the `normalize` steps. |
+| `validate(value)` | `(String) -> Result<String, Failure>` | `(value: string) => ValidationResult` | The [evaluation](#evaluation). |
+
+Use the constants for the UI (a character counter, a `maxLength` on an input) and `validate` wherever a value is accepted:
+
+```swift
+switch Schema.Validation.User.displayName.validate(text) {
+case let .success(name):
+    save(name)
+case .failure(.tooShort), .failure(.tooLong):
+    showLengthError(max: Schema.Validation.User.displayName.maxLength)
+case .failure(.patternMismatch):
+    showFormatError()
+}
+```
+
+```ts
+const result = schema.validation.user.displayName.validate(body.displayName);
+if (!result.ok) {
+  return Response.json({ error: result.reason }, { status: 400 });
+}
+await save(result.value);
+```
+
+Both files are deterministic: the same YAML produces the same bytes, with fields in the [fixed order](#field-keys).
+
+### Swift
+
+- The file still has no imports. `validate` uses the standard library `Regex` (with code point semantics and a whole-string match), so it is marked `@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)`; the constants and `normalized` have no availability limit. The generated code needs Swift 5.9 or later.
+- Every declaration uses the output's `access` level, except the `private` helpers inside `Rule`.
+- The pattern is compiled on each `validate` call, so no non-`Sendable` value is stored. `Rule` and the shared enums are `Sendable` and `Hashable`, and `Failure` conforms to `Error`.
+
+### TypeScript
+
+- The file has no imports. The shared types are exported at module level (`ValidationRule`, `ValidationResult`, `ValidationFailure`, `ValidationLengthUnit`, `ValidationNormalization`), and the helpers are module-level functions prefixed with `driftless`, which are not exported.
+- The `grapheme` unit uses `Intl.Segmenter`, so type checking needs `lib` `ES2022` or later; the segmenter is created on first use. Patterns are compiled once per rule with `new RegExp(pattern, "u")`.
+
+### Complete output
+
+For the `validation.yml` [above](#validationyml-syntax) and the configuration in [enabling it](#enabling-it), `generated/Validation.generated.swift` is exactly:
+
+```swift
+// Generated by driftless from driftless.yml. Do not edit.
+
+public enum Schema {
+    public enum Validation {
+        public enum Book {
+            public static let title = Rule(
+                field: "book.title",
+                normalize: [],
+                minLength: 1,
+                maxLength: 100,
+                lengthUnit: .grapheme,
+                pattern: nil
+            )
+        }
+
+        public enum User {
+            public static let bio = Rule(
+                field: "user.bio",
+                normalize: [.trimNewlines],
+                minLength: 0,
+                maxLength: 160,
+                lengthUnit: .grapheme,
+                pattern: nil
+            )
+
+            public static let displayName = Rule(
+                field: "user.displayName",
+                normalize: [.trim],
+                minLength: 1,
+                maxLength: 20,
+                lengthUnit: .grapheme,
+                pattern: nil
+            )
+
+            public static let handle = Rule(
+                field: "user.handle",
+                normalize: [.lowercase],
+                minLength: 0,
+                maxLength: nil,
+                lengthUnit: nil,
+                pattern: "^[a-z0-9_]{1,20}$"
+            )
+        }
+
+        /// Why `Rule.validate(_:)` rejected a value. The length is checked before the pattern.
+        public enum Failure: String, Error, Sendable, Hashable, CaseIterable {
+            case tooShort
+            case tooLong
+            case patternMismatch
+        }
+
+        /// The unit a length bound counts in.
+        public enum LengthUnit: String, Sendable, Hashable, CaseIterable {
+            case grapheme
+            case codePoint
+            case utf16
+        }
+
+        /// A normalization step, applied in order before any check.
+        public enum Normalization: String, Sendable, Hashable, CaseIterable {
+            case trim
+            case trimNewlines
+            case lowercase
+        }
+
+        /// The rule of one field: normalize, then check the length, then the pattern.
+        public struct Rule: Sendable, Hashable {
+            /// The field key in the validation file, such as `user.displayName`.
+            public let field: String
+            /// Applied in order before any check.
+            public let normalize: [Normalization]
+            /// The minimum length in `lengthUnit`; `0` when there is no minimum.
+            public let minLength: Int
+            /// The maximum length in `lengthUnit`, or `nil` when there is no maximum.
+            public let maxLength: Int?
+            /// The unit of `minLength` and `maxLength`, or `nil` when the rule has no length.
+            public let lengthUnit: LengthUnit?
+            /// The anchored pattern the whole normalized value must match, or `nil`.
+            public let pattern: String?
+
+            /// `value` after every `normalize` step, in order.
+            public func normalized(_ value: String) -> String {
+                var result = value
+                for step in normalize {
+                    switch step {
+                    case .trim:
+                        result = Self.trimming(result, where: Self.isWhitespace)
+                    case .trimNewlines:
+                        result = Self.trimming(result) { $0 == "\n" || $0 == "\r" }
+                    case .lowercase:
+                        result = result.lowercased()
+                    }
+                }
+                return result
+            }
+
+            /// The normalized value, or the first check it fails.
+            @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+            public func validate(_ value: String) -> Result<String, Failure> {
+                let result = normalized(value)
+                if let lengthUnit {
+                    let length = Self.length(of: result, in: lengthUnit)
+                    if length < minLength {
+                        return .failure(.tooShort)
+                    }
+                    if let maxLength, length > maxLength {
+                        return .failure(.tooLong)
+                    }
+                }
+                if let pattern, !Self.matches(result, pattern: pattern) {
+                    return .failure(.patternMismatch)
+                }
+                return .success(result)
+            }
+
+            private static func trimming(_ value: String, where isTrimmed: (Unicode.Scalar) -> Bool) -> String {
+                let scalars = value.unicodeScalars
+                guard let first = scalars.firstIndex(where: { !isTrimmed($0) }),
+                      let last = scalars.lastIndex(where: { !isTrimmed($0) })
+                else {
+                    return ""
+                }
+                return String(scalars[first ... last])
+            }
+
+            private static func isWhitespace(_ scalar: Unicode.Scalar) -> Bool {
+                switch scalar.value {
+                case 0x09 ... 0x0D, 0x20, 0x85, 0xA0, 0x1680, 0x2000 ... 0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000:
+                    true
+                default:
+                    false
+                }
+            }
+
+            private static func length(of value: String, in unit: LengthUnit) -> Int {
+                switch unit {
+                case .grapheme:
+                    value.count
+                case .codePoint:
+                    value.unicodeScalars.count
+                case .utf16:
+                    value.utf16.count
+                }
+            }
+
+            @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+            private static func matches(_ value: String, pattern: String) -> Bool {
+                guard let regex = try? Regex(pattern) else {
+                    return false
+                }
+                return (try? regex.matchingSemantics(.unicodeScalar).wholeMatch(in: value)) != nil
+            }
+        }
+    }
+}
+```
+
+and `generated/validation.generated.ts` is exactly:
+
+```ts
+// Generated by driftless from driftless.yml. Do not edit.
+
+/** Why `ValidationRule.validate` rejected a value. The length is checked before the pattern. */
+export type ValidationFailure = "tooShort" | "tooLong" | "patternMismatch";
+
+/** The unit a length bound counts in. */
+export type ValidationLengthUnit = "grapheme" | "codePoint" | "utf16";
+
+/** A normalization step, applied in order before any check. */
+export type ValidationNormalization = "trim" | "trimNewlines" | "lowercase";
+
+/** The normalized value, or the first check it fails. */
+export type ValidationResult =
+  | { readonly ok: true; readonly value: string }
+  | { readonly ok: false; readonly reason: ValidationFailure };
+
+/** The rule of one field: normalize, then check the length, then the pattern. */
+export interface ValidationRule {
+  readonly field: string;
+  readonly normalize: readonly ValidationNormalization[];
+  readonly minLength: number;
+  readonly maxLength: number | null;
+  readonly lengthUnit: ValidationLengthUnit | null;
+  readonly pattern: string | null;
+  readonly normalized: (value: string) => string;
+  readonly validate: (value: string) => ValidationResult;
+}
+
+let driftlessSegmenter: Intl.Segmenter | undefined;
+
+function driftlessIsWhitespace(code: number): boolean {
+  return (
+    (code >= 0x09 && code <= 0x0d) ||
+    code === 0x20 ||
+    code === 0x85 ||
+    code === 0xa0 ||
+    code === 0x1680 ||
+    (code >= 0x2000 && code <= 0x200a) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    code === 0x202f ||
+    code === 0x205f ||
+    code === 0x3000
+  );
+}
+
+function driftlessIsNewline(code: number): boolean {
+  return code === 0x0a || code === 0x0d;
+}
+
+function driftlessTrimming(value: string, isTrimmed: (code: number) => boolean): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && isTrimmed(value.charCodeAt(start))) {
+    start += 1;
+  }
+  while (end > start && isTrimmed(value.charCodeAt(end - 1))) {
+    end -= 1;
+  }
+  return value.slice(start, end);
+}
+
+function driftlessNormalize(value: string, steps: readonly ValidationNormalization[]): string {
+  let result = value;
+  for (const step of steps) {
+    switch (step) {
+      case "trim":
+        result = driftlessTrimming(result, driftlessIsWhitespace);
+        break;
+      case "trimNewlines":
+        result = driftlessTrimming(result, driftlessIsNewline);
+        break;
+      case "lowercase":
+        result = Array.from(result, (character) => character.toLowerCase()).join("");
+        break;
+    }
+  }
+  return result;
+}
+
+function driftlessLength(value: string, unit: ValidationLengthUnit): number {
+  switch (unit) {
+    case "grapheme":
+      driftlessSegmenter ??= new Intl.Segmenter(undefined, { granularity: "grapheme" });
+      return Array.from(driftlessSegmenter.segment(value)).length;
+    case "codePoint":
+      return Array.from(value).length;
+    case "utf16":
+      return value.length;
+  }
+}
+
+function driftlessRule(spec: Omit<ValidationRule, "normalized" | "validate">): ValidationRule {
+  const regex = spec.pattern === null ? null : new RegExp(spec.pattern, "u");
+  const normalized = (value: string): string => driftlessNormalize(value, spec.normalize);
+  const validate = (value: string): ValidationResult => {
+    const result = normalized(value);
+    if (spec.lengthUnit !== null) {
+      const length = driftlessLength(result, spec.lengthUnit);
+      if (length < spec.minLength) {
+        return { ok: false, reason: "tooShort" };
+      }
+      if (spec.maxLength !== null && length > spec.maxLength) {
+        return { ok: false, reason: "tooLong" };
+      }
+    }
+    if (regex !== null && !regex.test(result)) {
+      return { ok: false, reason: "patternMismatch" };
+    }
+    return { ok: true, value: result };
+  };
+  return { ...spec, normalized, validate };
+}
+
+export const schema = {
+  validation: {
+    book: {
+      title: driftlessRule({
+        field: "book.title",
+        normalize: [],
+        minLength: 1,
+        maxLength: 100,
+        lengthUnit: "grapheme",
+        pattern: null,
+      }),
+    },
+    user: {
+      bio: driftlessRule({
+        field: "user.bio",
+        normalize: ["trimNewlines"],
+        minLength: 0,
+        maxLength: 160,
+        lengthUnit: "grapheme",
+        pattern: null,
+      }),
+      displayName: driftlessRule({
+        field: "user.displayName",
+        normalize: ["trim"],
+        minLength: 1,
+        maxLength: 20,
+        lengthUnit: "grapheme",
+        pattern: null,
+      }),
+      handle: driftlessRule({
+        field: "user.handle",
+        normalize: ["lowercase"],
+        minLength: 0,
+        maxLength: null,
+        lengthUnit: null,
+        pattern: "^[a-z0-9_]{1,20}$",
+      }),
+    },
+  },
+} as const;
+```
+
+When a file includes other scopes as well, the `Validation` enum follows the `SQL` enum (or the last collection), separated by one blank line, and in TypeScript the module-level types and helpers sit between the provenance comment and `export const`, with the `validation` property last in the object. With `access: package` or `access: internal`, that keyword replaces every `public`. A file whose rules are empty (`fields: {}`) still contains the shared types; in TypeScript its property is `validation: {},`.
+
+## Cross-language guarantees
+
+Normalization, the `codePoint` and `utf16` units, and patterns in the portable subset behave identically in Swift and TypeScript, because each is specified in code points and emitted as explicit code instead of a platform helper (`String.trim()` in JavaScript, for example, removes U+FEFF but keeps U+0085, while the generated `trim` keeps U+FEFF and removes U+0085).
+
+Two steps depend on the Unicode version of the runtime, not on driftless:
+
+- **`grapheme`** follows the grapheme rules of the Swift standard library and of the JavaScript engine's `Intl.Segmenter`. Emoji added in a newer Unicode version than one runtime knows may count differently there.
+- **`lowercase`** uses each runtime's Unicode case tables. Letters added in a newer Unicode version may not be mapped by an older runtime.
+
+Kotlin output is not available yet. The semantics above are written in code points so that a later Kotlin emitter can follow them exactly (Java's `String.toLowerCase` applies the final-sigma rule, for example, so it would lowercase one code point at a time as well).
