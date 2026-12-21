@@ -749,7 +749,7 @@ The Java version matters more for `grapheme` than the Swift or JavaScript versio
 
 | JDK | `\X` (used by the generated code) | `java.text.BreakIterator` (not used) |
 |---|---|---|
-| 11 | Wrong for emoji ZWJ sequences and flags (`"👨‍👩‍👧"` counts 3) | Wrong for emoji ZWJ sequences, flags, and skin tones |
+| 11 | Wrong for emoji ZWJ sequences (`"👨‍👩‍👧"` counts 3), skin tones, two adjacent flags (count 1), and prepended marks such as U+0600 | Wrong for emoji ZWJ sequences, flags, and skin tones |
 | 17 | Correct for emoji ZWJ sequences, flags, skin tones, and combining marks | Wrong for emoji ZWJ sequences, flags, and skin tones (`"👨‍👩‍👧"` counts 5) |
 | 21 | Correct; Unicode 15.0 rules | Correct; Unicode 15.0 rules |
 | 24 | Correct; Unicode 16.0 rules | Correct; Unicode 16.0 rules |
