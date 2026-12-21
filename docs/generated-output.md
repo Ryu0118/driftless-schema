@@ -207,6 +207,19 @@ const query = `SELECT ${comments.column.body} FROM ${comments.table} WHERE ${com
 
 The accessors import no Firestore or database SDK, so the same file works in an app, a server, and a test target.
 
+### Validation rules
+
+With the include token `validation`, an accessor file also carries the [field validation](validation.md) rules under `Validation` (Swift) or `validation` (TypeScript): the limits of every field as constants, and a `validate` function that normalizes a value and checks its length and pattern. The complete output for an example is in [field validation](validation.md#complete-output).
+
+```swift
+Schema.Validation.User.displayName.maxLength   // 20
+Schema.Validation.User.displayName.validate("  Ann ")   // .success("Ann")
+```
+
+```ts
+schema.validation.user.handle.validate("Ann_1");   // { ok: true, value: "ann_1" }
+```
+
 ### Forbidding string literals downstream
 
 driftless generates the names; a linter in your project keeps people from bypassing them. Ready-made recipes:

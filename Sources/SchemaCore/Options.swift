@@ -4,11 +4,13 @@ public enum AccessorScope: Sendable, Hashable, Codable, Comparable {
     case firestore
     /// One SQL database by name (`sql:<name>` in driftless.yml).
     case sql(database: String)
+    /// The field validation rules (`validation` in driftless.yml).
+    case validation
 
-    /// `firestore` first, then SQL scopes by database name.
+    /// `firestore` first, then SQL scopes by database name, then `validation`.
     public static func < (lhs: AccessorScope, rhs: AccessorScope) -> Bool {
         switch (lhs, rhs) {
-        case (.firestore, .sql): true
+        case (.firestore, .sql), (.firestore, .validation), (.sql, .validation): true
         case let (.sql(left), .sql(right)): ScalarOrder.precedes(left, right)
         default: false
         }

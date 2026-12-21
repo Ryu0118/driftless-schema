@@ -14,6 +14,8 @@ struct OutputPlanner {
     var rulesGuard: RulesGuard?
     /// Non-fatal diagnostics of the run, passed through to the plan.
     var warnings: [DriftlessWarning] = []
+    /// The field rules when `validation` is configured.
+    var validation: ValidationSchema?
 
     /// Every configured output in scope, sorted by path. The diagram directory is owned only
     /// when diagrams are in scope, so a narrower run never treats diagram pages as stale.
@@ -27,12 +29,12 @@ struct OutputPlanner {
         if scope.contains(.accessors) {
             for options in outputs.swift {
                 files += collector.runAll { () throws(Diagnostics) in
-                    try [SwiftAccessorEmitter.emit(model: model, options: options)]
+                    try [SwiftAccessorEmitter.emit(model: model, validation: validation, options: options)]
                 } ?? []
             }
             for options in outputs.typeScript {
                 files += collector.runAll { () throws(Diagnostics) in
-                    try [TypeScriptAccessorEmitter.emit(model: model, options: options)]
+                    try [TypeScriptAccessorEmitter.emit(model: model, validation: validation, options: options)]
                 } ?? []
             }
         }

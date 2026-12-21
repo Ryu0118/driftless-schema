@@ -1,5 +1,7 @@
 # Input files: migrations, relations, Firestore schema, rules
 
+The field validation rules (`validation.yml`) have a page of their own: [field validation](validation.md).
+
 Part of the [driftless](../README.md) documentation.
 
 ## Writing migrations and Drizzle exports

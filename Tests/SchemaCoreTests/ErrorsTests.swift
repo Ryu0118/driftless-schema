@@ -28,6 +28,9 @@ struct ErrorsTests {
             "rules-unknown-predicate", "rules-managed-region-hand-written", "rules-managed-adopt-unmatched",
             "identifier-collision", "identifier-invalid",
             "diagram-group-unknown-table", "diagram-group-overlap",
+            "validation-invalid-yaml", "validation-unsupported-version", "validation-unknown-key",
+            "validation-missing-key", "validation-invalid-value", "validation-invalid-name",
+            "validation-name-conflict", "validation-invalid-pattern",
             "external-command-failed", "external-command-unavailable",
         ]
         let actual = ErrorCode.allCases.map(\.rawValue)

@@ -112,6 +112,11 @@ let package = Package(
         .testTarget(name: "SchemaGenerateTests", dependencies: ["SchemaGenerate", "SchemaCore"]),
         .testTarget(name: "SchemaConfigTests", dependencies: ["SchemaConfig", "SchemaCore"]),
         .testTarget(name: "SchemaPipelineTests", dependencies: ["SchemaPipeline", "SchemaCore"]),
+        .testTarget(
+            name: "ValidationRuntimeTests",
+            dependencies: ["SchemaPipeline", "SchemaConfig", "SchemaCore"],
+            exclude: ["driftless.yml", "validation.yml"]
+        ),
     ],
     swiftLanguageModes: [.v6]
 )

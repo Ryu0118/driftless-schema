@@ -112,6 +112,25 @@ public enum ErrorCode: String, Sendable, Hashable, Codable, CaseIterable {
     /// `--adopt` names a collection path that has no managed region.
     case rulesManagedAdoptUnmatched = "rules-managed-adopt-unmatched"
 
+    // MARK: Field validation (validation.yml)
+
+    /// `validation.yml` is not valid YAML, has a duplicate key, or is empty.
+    case validationInvalidYAML = "validation-invalid-yaml"
+    /// `version` in `validation.yml` is not a supported value.
+    case validationUnsupportedVersion = "validation-unsupported-version"
+    /// `validation.yml` contains a key that is not part of the format.
+    case validationUnknownKey = "validation-unknown-key"
+    /// A required key is missing, or a field has neither `length` nor `pattern`.
+    case validationMissingKey = "validation-missing-key"
+    /// A value in `validation.yml` has the wrong shape or is out of range (such as `min` > `max`).
+    case validationInvalidValue = "validation-invalid-value"
+    /// A field key is not dot-separated identifiers.
+    case validationInvalidName = "validation-invalid-name"
+    /// A field key is also the prefix of another field key.
+    case validationNameConflict = "validation-name-conflict"
+    /// A pattern is not anchored or uses a construct outside the portable subset.
+    case validationInvalidPattern = "validation-invalid-pattern"
+
     // MARK: Code generation
 
     /// Two names map to the same generated identifier, or to a reserved member.

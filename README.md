@@ -2,20 +2,22 @@
 
 **Define your schema in files, and the code and the diagrams generated from them can never drift.**
 
-Keep the schema in files you already commit (SQLite / Cloudflare D1 migrations, a Firestore layout in YAML, security rules). driftless generates typed Swift and TypeScript accessors, a canonical JSON model, and ER diagrams from them, and `driftless check` fails CI when any generated file is stale. No more `"users"` and `"post_id"` string literals scattered through application code.
+Keep the schema in files you already commit (SQLite / Cloudflare D1 migrations, a Firestore layout in YAML, security rules). driftless generates typed Swift and TypeScript accessors, shared text-field validation rules, a canonical JSON model, and ER diagrams from them, and `driftless check` fails CI when any generated file is stale. No more `"users"` and `"post_id"` string literals scattered through application code.
 
 ```text
 db/*/migrations/*.sql ─┐                        ┌─► schema.json                (canonical model)
 drizzle-kit export ────┤                        ├─► Schema.generated.swift     (Swift accessors)
 relations.yml ─────────┼─► driftless generate ──┼─► schema.generated.ts        (TypeScript accessors)
 firestore-schema.yml ──┤                        └─► diagrams/*.html            (ER diagrams)
-firestore.rules ───────┘   driftless check ────► exit 1 when a committed output is stale
+firestore.rules ───────┤   driftless check ────► exit 1 when a committed output is stale
+validation.yml ────────┘   (field rules: constants and validate() in the Swift and TypeScript files)
 ```
 
 ## Features
 
 - 🧬 **One source, nothing to drift** — code and diagrams are generated from the schema files, so they always match them, and CI fails the moment a committed output is stale
 - 🏷️ **No string literals in code** — generated Swift and TypeScript constants and path builders for every table, column, collection, and field; a rename becomes a compile error
+- ✅ **One set of field rules for every client** — text-field limits and patterns are written once in YAML and generated as constants plus a `validate` function for Swift and TypeScript, so the app and the server always enforce the same rules
 - 🗺️ **Diagrams that are always current** — SQL and Firestore relations as static, self-contained HTML, regenerated with the schema instead of redrawn by hand
 
 ## Installation
@@ -76,6 +78,7 @@ schema/relations.yml:6: error[relation-unknown-column]: relation endpoint 'main.
 | `db/<name>/migrations/*.sql` (or a `drizzle-kit export` file) | The SQL schema. Applied to an in-memory SQLite and introspected |
 | `relations.yml` | Relations that have no FOREIGN KEY, e.g. `comments.user_id -> users.id` |
 | `firestore-schema.yml` | Collections, subcollections, typed fields, references |
+| `validation.yml` | Optional. Text-field rules (normalization, length, pattern) shared by every client; see [field validation](docs/validation.md) |
 | `firestore.rules` | Optional. Checked against the Firestore schema; with `manageRules`, marked regions are generated from `rules:` blocks, the hand-written functions they call are pinned in `firestore.rules.lock`, and any `allow` outside a region fails `check` unless its path is opted out ([managed rules](docs/managed-rules.md)) |
 
 The configuration of the example project:
@@ -173,7 +176,7 @@ Output is a pure function of the input files and the config: same inputs, same b
 
 ## Further reading
 
-- Reference: [configuration](docs/configuration.md) · [input files](docs/inputs.md) · [managed rules](docs/managed-rules.md) · [generated output](docs/generated-output.md) · [diagrams](docs/diagrams.md) · [CLI](docs/cli.md)
+- Reference: [configuration](docs/configuration.md) · [input files](docs/inputs.md) · [field validation](docs/validation.md) · [managed rules](docs/managed-rules.md) · [generated output](docs/generated-output.md) · [diagrams](docs/diagrams.md) · [CLI](docs/cli.md)
 
 ## License
 

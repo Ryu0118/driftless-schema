@@ -92,6 +92,15 @@ struct YAMLReader {
         return scalar.string
     }
 
+    /// A scalar that YAML resolves to a string (plain text or quoted); numbers, booleans, and null are rejected.
+    mutating func text(_ node: Node, what: String) -> String? {
+        guard case let .scalar(scalar) = node, Self.hasTag(node, .str) else {
+            report(codes.invalidValue, "\(what) must be a string", line: line(node))
+            return nil
+        }
+        return scalar.string
+    }
+
     /// A string normalized as a `ProjectPath`; escapes report `path-outside-project`.
     mutating func path(_ node: Node, what: String) -> ProjectPath? {
         guard let raw = string(node, what: what) else {
