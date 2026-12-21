@@ -55,6 +55,7 @@ outputs:
 | `databases[].drizzle.refreshCommand` | no | none | Non-empty argument list, run only by `generate --refresh-drizzle`. |
 | `databases[].drizzle.workingDirectory` | no | `.` | Directory the refresh command runs in. |
 | `relations` | no | none | Path to the [`relations.yml`](inputs.md#relationsyml-syntax) overlay. |
+| `validation` | no | none | Path to the [`validation.yml`](validation.md#validationyml-syntax) field rules. Enables the include token `validation`. |
 | `firestore` | no | none | Enables the Firestore tree. |
 | `firestore.schema` | yes | – | Path to [`firestore-schema.yml`](inputs.md#firestore-schemayml-syntax). |
 | `firestore.rules` | no | none | Path to `firestore.rules`. Enables the [rules consistency check](inputs.md#firestore-rules-consistency-check). |
@@ -67,7 +68,7 @@ outputs:
 | `outputs.swift[].path` | yes | – | Output file. |
 | `outputs.swift[].namespace` | no | `Schema` | Name of the root `enum`. |
 | `outputs.swift[].access` | no | `public` | `public`, `package`, or `internal`. |
-| `outputs.swift[].include` | yes | – | Non-empty list of scopes: `firestore` and/or `sql:<database>`. |
+| `outputs.swift[].include` | yes | – | Non-empty list of scopes: `firestore`, `sql:<database>`, and `validation` ([field validation](validation.md)), in any combination. |
 | `outputs.typescript` | no | `[]` | List of TypeScript accessor files. |
 | `outputs.typescript[].path` | yes | – | Output file. |
 | `outputs.typescript[].namespace` | no | `schema` | Name of the exported `const`. |
@@ -92,13 +93,13 @@ outputs:
 | `manageRules: true` without `rules` | `config-invalid-value` |
 | `rulesUnmanagedPaths` without `manageRules: true`, not a list of strings, or an entry that is not a match path | `config-invalid-value` |
 | An output lies inside `diagrams.directory` | `config-invalid-value` |
-| An `include` scope is not `firestore` or `sql:<declared database>`, or `firestore` is used without a `firestore` section | `config-invalid-value` |
+| An `include` scope is not `firestore`, `sql:<declared database>`, or `validation`, or `firestore` / `validation` is used without the matching top-level section | `config-invalid-value` |
 | `maxNodesPerPage` is outside `2...40`, or a group name or group database is invalid | `config-invalid-value` |
 | A path is absolute or escapes the project root | `path-outside-project` |
 | A group lists a table that does not exist (checked after derivation) | `diagram-group-unknown-table` |
 | A table is in two groups | `diagram-group-overlap` |
 
-Configuration errors exit with code **3**; the two `diagram-group-*` errors are input errors and exit with **2**.
+Configuration errors exit with code **3**; the two `diagram-group-*` errors are input errors and exit with **2**. Problems inside `validation.yml` have their own `validation-*` codes and exit with **2** (see [field validation](validation.md#error-codes)).
 
 
 ## Concepts

@@ -34,7 +34,7 @@ Output:
 |---|---|---|
 | 0 | Success. For `check`: no drift. | |
 | 1 | `check` found drift. | An output was not regenerated, an unexpected file is in the diagram directory, a generated file was checked out with CRLF line endings, a function a managed region calls was edited since the last `generate`, or an `allow` sits outside the managed regions. |
-| 2 | Invalid inputs. | A migration fails, a FOREIGN KEY dangles, a declared relation is stale, a Firestore reference is unknown, a rules violation, a malformed or orphaned managed rules region, hand-written content in a managed region, an identifier collision, a bad diagram group. |
+| 2 | Invalid inputs. | A migration fails, a FOREIGN KEY dangles, a declared relation is stale, a Firestore reference is unknown, a rules violation, a malformed or orphaned managed rules region, hand-written content in a managed region, an invalid `validation.yml` (including a non-portable pattern), an identifier collision, a bad diagram group. |
 | 3 | Invalid configuration. | `driftless.yml` is missing or invalid, or a path is absolute or escapes the project root. |
 | 4 | Environment problem. | A file cannot be read or written, the system SQLite is older than 3.37, or a Drizzle refresh command failed. |
 | 64 | Command-line usage error. | An unknown subcommand or flag. |
@@ -43,7 +43,7 @@ When the inputs are invalid, drift is not evaluated, so `check` exits 2, 3, or 4
 
 ## CI usage
 
-Run `driftless check` on every pull request. It exits 1 when someone changed a migration, `relations.yml`, `firestore-schema.yml`, or the rules without running `driftless generate` and committing the result, and 2 when a change broke a declared relation or a rule.
+Run `driftless check` on every pull request. It exits 1 when someone changed a migration, `relations.yml`, `firestore-schema.yml`, `validation.yml`, or the rules without running `driftless generate` and committing the result, and 2 when a change broke a declared relation or a rule.
 
 ```yaml
 # .github/workflows/schema.yml
