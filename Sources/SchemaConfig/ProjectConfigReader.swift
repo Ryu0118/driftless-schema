@@ -11,7 +11,7 @@ enum ProjectConfigReader {
             }
             return nil
         }
-        let keys = ["version", "databases", "relations", "firestore", "outputs"]
+        let keys = ["version", "databases", "relations", "firestore", "validation", "outputs"]
         guard let mapping = reader.mapping(root, allowed: keys, required: ["version"], what: "driftless.yml") else {
             return nil
         }
@@ -19,7 +19,12 @@ enum ProjectConfigReader {
         let databases = mapping.value("databases").map { DatabaseConfigReader.read($0, reader: &reader) } ?? []
         let relations = mapping.value("relations").map { reader.path($0, what: "relations") }
         let firestore = mapping.value("firestore").map { FirestoreConfigReader.read($0, reader: &reader) }
-        var context = ScopeContext(hasFirestore: firestore != nil, databases: Set(databases.map(\.name)))
+        let validation = mapping.value("validation").map { reader.path($0, what: "validation") }
+        var context = ScopeContext(
+            hasFirestore: firestore != nil,
+            hasValidation: validation != nil,
+            databases: Set(databases.map(\.name))
+        )
         if let section = firestore ?? nil, section.manageRules, let rules = section.rules {
             let line = mapping.value("firestore")?["rules"].flatMap { reader.line($0) }
             context.managedRules = [(rules, line), (PredicateLock.path(forRules: rules), line)]
@@ -33,6 +38,7 @@ enum ProjectConfigReader {
             databases: databases,
             relations: relations ?? nil,
             firestore: firestore ?? nil,
+            validation: validation ?? nil,
             outputs: outputs
         )
     }

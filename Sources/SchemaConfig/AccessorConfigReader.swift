@@ -5,6 +5,8 @@ import SchemaCore
 struct ScopeContext {
     /// Whether `driftless.yml` has a `firestore` section.
     let hasFirestore: Bool
+    /// Whether `driftless.yml` has a `validation` key.
+    let hasValidation: Bool
     /// Names of the declared databases.
     let databases: Set<String>
     /// The rules file and its predicate lock, with the line of the `rules` key, when
@@ -77,7 +79,7 @@ enum AccessorConfigReader {
         return level
     }
 
-    /// A non-empty list of `firestore` / `sql:<database>`, sorted and de-duplicated.
+    /// A non-empty list of `firestore` / `sql:<database>` / `validation`, sorted and de-duplicated.
     private static func readScopes(_ node: Node, context: ScopeContext, reader: inout YAMLReader) -> [AccessorScope]? {
         guard let items = reader.sequence(node, what: "include") else {
             return nil
@@ -109,9 +111,20 @@ enum AccessorConfigReader {
             }
             return .firestore
         }
+        if raw == "validation" {
+            guard context.hasValidation else {
+                reader.report(.configInvalidValue, "include scope 'validation' needs a top-level 'validation' key", line: reader.line(node))
+                return nil
+            }
+            return .validation
+        }
         let prefix = "sql:"
         guard raw.hasPrefix(prefix) else {
-            reader.report(.configInvalidValue, "unknown include scope '\(raw)'; use 'firestore' or 'sql:<database>'", line: reader.line(node))
+            reader.report(
+                .configInvalidValue,
+                "unknown include scope '\(raw)'; use 'firestore', 'sql:<database>', or 'validation'",
+                line: reader.line(node)
+            )
             return nil
         }
         let database = String(raw.dropFirst(prefix.count))
