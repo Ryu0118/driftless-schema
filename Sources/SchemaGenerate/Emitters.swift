@@ -15,7 +15,8 @@ public enum IdentifierNaming {
     }
 
     /// UpperCamelCase type name, e.g. `post_tags` -> `PostTags`. A leading digit gets an `_` prefix.
-    /// `Type`, `Self`, `Any`, and `Protocol` are rejected by the emitters (`.identifierInvalid`).
+    /// `Type`, `Self`, `Any`, `Protocol`, and the standard library types the generated Swift refers to
+    /// (`String`, `Int`, ...) are rejected by the emitters (`.identifierInvalid`).
     public static func swiftTypeName(_ raw: String) -> String {
         prefixLeadingDigit(words(raw).map(capitalized).joined())
     }
@@ -58,8 +59,12 @@ public enum IdentifierNaming {
         "false", "is", "nil", "self", "Self", "super", "throws", "true", "try",
     ]
 
-    /// Type names the Swift emitter rejects.
-    static let reservedSwiftTypeNames: Set<String> = ["Type", "Self", "Any", "Protocol"]
+    /// Type names the Swift emitter rejects: names that cannot name a nested type, and the standard
+    /// library types the generated file refers to, which a nested `enum` of the same name would hide.
+    static let reservedSwiftTypeNames: Set<String> = [
+        "Type", "Self", "Any", "Protocol",
+        "Bool", "CaseIterable", "Error", "Hashable", "Int", "Regex", "Result", "Sendable", "String", "Unicode",
+    ]
 
     /// JavaScript / TypeScript reserved words that cannot be used as binding names.
     static let typeScriptReservedWords: Set<String> = [

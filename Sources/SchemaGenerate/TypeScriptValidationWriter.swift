@@ -2,10 +2,13 @@ import SchemaCore
 
 extension TypeScriptWriter {
     /// Emits the exported types and the module-level helpers, and rejects a `namespace` that
-    /// shadows a helper.
+    /// shadows a helper or a global the helpers use.
     mutating func validationPreamble(namespace: String) {
         if TypeScriptValidationSupport.helperNames.contains(namespace) {
             issues.invalid("namespace '\(namespace)' is the name of a generated validation helper")
+        }
+        if TypeScriptValidationSupport.globalNames.contains(namespace) {
+            issues.invalid("namespace '\(namespace)' would hide the global the validation helpers use")
         }
         for line in TypeScriptValidationSupport.lines {
             out.line(line)
