@@ -6,5 +6,5 @@ outputs:
   swift:
     - path: Generated/Validation.generated.swift
       namespace: RuntimeFixture
-      access: internal
+      access: public
       include: [validation]

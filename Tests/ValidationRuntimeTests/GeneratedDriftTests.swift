@@ -26,7 +26,7 @@ struct GeneratedDriftTests {
         #expect(config.outputs.swift.count == 1)
         #expect(try output.path == ProjectPath("Generated/Validation.generated.swift"))
         #expect(output.namespace == "RuntimeFixture")
-        #expect(output.accessLevel == .internal)
+        #expect(output.accessLevel == .public)
         #expect(output.scopes == [.validation])
     }
 }
