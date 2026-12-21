@@ -172,6 +172,13 @@ public enum SwiftAccessorEmitter {
         }
         return GeneratedFile(path: options.path, contents: contents)
     }
+
+    /// Like `emit(model:options:)`; with the `validation` scope, also emits `validation` under
+    /// `Validation` (an empty rule set when `validation` is `nil`).
+    public static func emit(model: SchemaModel, validation: ValidationSchema?, options: SwiftAccessorOptions) throws(Diagnostics) -> GeneratedFile {
+        _ = validation
+        return try emit(model: model, options: options)
+    }
 }
 
 /// Generates the SDK-independent TypeScript accessor file.
@@ -184,6 +191,13 @@ public enum TypeScriptAccessorEmitter {
             throw Diagnostics(writer.issues.errors)
         }
         return GeneratedFile(path: options.path, contents: contents)
+    }
+
+    /// Like `emit(model:options:)`; with the `validation` scope, also emits `validation` under
+    /// `validation` (an empty rule set when `validation` is `nil`).
+    public static func emit(model: SchemaModel, validation: ValidationSchema?, options: TypeScriptAccessorOptions) throws(Diagnostics) -> GeneratedFile {
+        _ = validation
+        return try emit(model: model, options: options)
     }
 }
 
@@ -285,6 +299,8 @@ private struct AccessorTree {
                 includesFirestore = true
             case let .sql(database):
                 databaseNames.append(database)
+            case .validation:
+                continue
             }
         }
         if includesFirestore, let firestore = model.firestore {

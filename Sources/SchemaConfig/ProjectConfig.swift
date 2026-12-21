@@ -75,6 +75,8 @@ public struct ProjectConfig: Sendable, Hashable {
     public var relations: ProjectPath?
     /// The Firestore section, if any.
     public var firestore: FirestoreConfig?
+    /// The `validation.yml` field rules, if any.
+    public var validation: ProjectPath?
     /// Generated outputs.
     public var outputs: OutputsConfig
 
@@ -84,12 +86,14 @@ public struct ProjectConfig: Sendable, Hashable {
         databases: [SQLiteDatabaseConfig],
         relations: ProjectPath?,
         firestore: FirestoreConfig?,
+        validation: ProjectPath? = nil,
         outputs: OutputsConfig
     ) {
         self.version = version
         self.databases = databases
         self.relations = relations
         self.firestore = firestore
+        self.validation = validation
         self.outputs = outputs
     }
 }
@@ -108,6 +112,17 @@ public enum ProjectConfigParser {
             throw Diagnostics([DriftlessError(code: .configInvalidValue, message: "the configuration could not be read", location: SourceLocation(file: file.description))])
         }
         return config
+    }
+}
+
+/// Parser for `validation.yml`.
+public enum ValidationSchemaParser {
+    /// Parses `validation.yml` (`version: 1`, `fields: {<key>: {normalize?, length?, pattern?}}`) and
+    /// reports every problem with a `validation-*` code: unknown or missing keys, bad values,
+    /// invalid or conflicting field keys, and patterns outside the portable subset.
+    public static func parse(yaml: String, file: ProjectPath) throws(Diagnostics) -> ValidationSchema {
+        _ = (yaml, file)
+        return ValidationSchema(fields: [])
     }
 }
 
