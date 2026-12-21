@@ -1,0 +1,10 @@
+version: 1
+
+validation: validation.yml
+
+outputs:
+  swift:
+    - path: Generated/Validation.generated.swift
+      namespace: RuntimeFixture
+      access: internal
+      include: [validation]

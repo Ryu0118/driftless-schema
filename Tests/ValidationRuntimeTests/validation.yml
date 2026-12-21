@@ -1,0 +1,58 @@
+# Rules compiled into the ValidationRuntimeTests target and exercised by its tests.
+version: 1
+fields:
+  bare:
+    length: { min: 1, max: 2, unit: grapheme }
+  norm.trim:
+    normalize: [trim]
+    length: { max: 1000, unit: codePoint }
+  norm.trimNewlines:
+    normalize: [trimNewlines]
+    length: { max: 1000, unit: codePoint }
+  norm.lowercase:
+    normalize: [lowercase]
+    length: { max: 1000, unit: codePoint }
+  norm.repeated:
+    normalize: [lowercase, trim, trim, trimNewlines]
+    length: { max: 1000, unit: codePoint }
+  unit.grapheme:
+    length: { min: 3, max: 3, unit: grapheme }
+  unit.codePoint:
+    length: { min: 3, max: 3, unit: codePoint }
+  unit.utf16:
+    length: { min: 3, max: 3, unit: utf16 }
+  bounds.both:
+    length: { min: 2, max: 4, unit: codePoint }
+  bounds.minOnly:
+    length: { min: 3, unit: grapheme }
+  bounds.maxOnly:
+    length: { max: 3, unit: utf16 }
+  bounds.zeroMax:
+    length: { max: 0, unit: codePoint }
+  bounds.zeroMin:
+    length: { min: 0, max: 3, unit: grapheme }
+  pattern.slug:
+    pattern: '^[a-z0-9_-]{1,10}$'
+  pattern.alternation:
+    pattern: '^(?:ab|cd)$'
+  pattern.literalDot:
+    pattern: '^a\.b$'
+  pattern.dollar:
+    pattern: '^\$[0-9]+$'
+  pattern.twoNotX:
+    pattern: '^[^x]{2}$'
+  pattern.precomposed:
+    pattern: '^\u00e9+$'
+  pattern.lookahead:
+    pattern: '^(?=[a-z])[a-z0-9]+$'
+  pattern.lazy:
+    pattern: '^a+?b$'
+  pattern.counted:
+    pattern: '^[0-9]{2,3}$'
+  combo.code:
+    normalize: [trim]
+    length: { min: 3, max: 5, unit: grapheme }
+    pattern: '^[A-Z]+$'
+  lower.handle:
+    normalize: [lowercase]
+    pattern: '^[a-z0-9_]{1,20}$'
