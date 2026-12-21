@@ -115,7 +115,7 @@ let package = Package(
         .testTarget(
             name: "ValidationRuntimeTests",
             dependencies: ["SchemaPipeline", "SchemaConfig", "SchemaCore"],
-            exclude: ["driftless.yml", "validation.yml"]
+            exclude: ["driftless.yml", "validation.yml", "Generated/Validation.generated.kt", "Kotlin"]
         ),
     ],
     swiftLanguageModes: [.v6]

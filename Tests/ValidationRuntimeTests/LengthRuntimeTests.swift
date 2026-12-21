@@ -13,7 +13,7 @@ private enum Rules {
     fileprivate static let utf16 = RuntimeFixture.Validation.Unit.utf16
 }
 
-private let unitCases: [RuntimeCase] = [
+let lengthUnitRuntimeCases: [RuntimeCase] = [
     .ok(Rules.grapheme, "abc"), .ok(Rules.grapheme, acute + "bc"), .ok(Rules.grapheme, family + "ab"), .ok(Rules.grapheme, "a\r\nb"),
     .ok(Rules.grapheme, flag + "ab"), .ok(Rules.grapheme, "\u{1F44D}\u{1F3FD}ab"), .ok(Rules.grapheme, acute + acute + acute),
     .fail(Rules.grapheme, "ab", .tooShort), .fail(Rules.grapheme, family, .tooShort), .fail(Rules.grapheme, "", .tooShort),
@@ -30,7 +30,7 @@ private let unitCases: [RuntimeCase] = [
 
 private let longText = String(repeating: "a", count: 10000)
 
-private let boundaryCases: [RuntimeCase] = [
+let lengthBoundaryRuntimeCases: [RuntimeCase] = [
     .fail(RuntimeFixture.Validation.Bounds.both, "", .tooShort), .fail(RuntimeFixture.Validation.Bounds.both, "a", .tooShort),
     .ok(RuntimeFixture.Validation.Bounds.both, "ab"), .ok(RuntimeFixture.Validation.Bounds.both, "abc"), .ok(RuntimeFixture.Validation.Bounds.both, "abcd"),
     .fail(RuntimeFixture.Validation.Bounds.both, "abcde", .tooLong), .ok(RuntimeFixture.Validation.Bounds.both, smiley + smiley),
@@ -56,13 +56,13 @@ private extension String {
 
 struct LengthRuntimeTests {
     // kills: a unit counting the wrong thing (graphemes vs code points vs UTF-16 units: ZWJ sequences, flags, combining marks, CRLF, astral characters)
-    @Test(arguments: unitCases)
+    @Test(arguments: lengthUnitRuntimeCases)
     func eachUnitCountsItsOwnThing(_ runtimeCase: RuntimeCase) {
         #expect(RuntimeOutcome(runtimeCase.rule.validate(runtimeCase.value)) == runtimeCase.expected)
     }
 
     // kills: off-by-one at min or max, a missing minimum or maximum treated as 0, zero bounds treated as absent
-    @Test(arguments: boundaryCases)
+    @Test(arguments: lengthBoundaryRuntimeCases)
     func boundsAreInclusive(_ runtimeCase: RuntimeCase) {
         #expect(RuntimeOutcome(runtimeCase.rule.validate(runtimeCase.value)) == runtimeCase.expected)
     }

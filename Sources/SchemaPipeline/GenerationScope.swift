@@ -10,7 +10,7 @@ public struct GenerationScope: OptionSet, Sendable, Hashable {
 
     /// The model JSON file.
     public static let model = GenerationScope(rawValue: 1 << 0)
-    /// Swift and TypeScript accessor files.
+    /// Swift, TypeScript, and Kotlin accessor files.
     public static let accessors = GenerationScope(rawValue: 1 << 1)
     /// The diagram directory.
     public static let diagrams = GenerationScope(rawValue: 1 << 2)

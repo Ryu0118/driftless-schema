@@ -22,6 +22,10 @@ outputs:
     - path: generated/ts/schema.generated.ts
       namespace: schema
       include: [firestore, "sql:main"]
+  kotlin:
+    - path: generated/kotlin/Schema.kt
+      package: com.example.blog
+      include: [firestore, "sql:main"]
   diagrams:
     directory: generated/diagrams
     title: Blog schema

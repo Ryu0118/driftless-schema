@@ -5,7 +5,7 @@ private typealias Pattern = RuntimeFixture.Validation.Pattern
 private let acute = "e\u{301}"
 private let smiley = "\u{1F600}"
 
-private let patternCases: [RuntimeCase] = [
+let patternRuntimeCases: [RuntimeCase] = [
     .ok(Pattern.slug, "a"), .ok(Pattern.slug, "abc-1_z"), .ok(Pattern.slug, "0123456789"),
     .fail(Pattern.slug, "", .patternMismatch), .fail(Pattern.slug, "A", .patternMismatch), .fail(Pattern.slug, "abc def", .patternMismatch),
     .fail(Pattern.slug, "abcdefghijk", .patternMismatch), .fail(Pattern.slug, "abc\n", .patternMismatch),
@@ -38,7 +38,7 @@ private let patternCases: [RuntimeCase] = [
 struct PatternRuntimeTests {
     // kills: partial matches accepted, `$` matching before a trailing newline, Unicode-aware classes, character instead of
     // code point matching (`[^x]{2}` on e + combining accent), canonical equivalence between precomposed e-acute and e + accent, lazy quantifier and lookahead support
-    @Test(arguments: patternCases)
+    @Test(arguments: patternRuntimeCases)
     func patternsMatchTheWholeValueByCodePoints(_ runtimeCase: RuntimeCase) {
         #expect(RuntimeOutcome(runtimeCase.rule.validate(runtimeCase.value)) == runtimeCase.expected)
     }

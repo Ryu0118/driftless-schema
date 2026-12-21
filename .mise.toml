@@ -14,6 +14,10 @@ run = "swift build"
 description = "Run the package tests"
 run = "swift test"
 
+[tasks.test-kotlin]
+description = "Compile and run the generated Kotlin with kotlinc (downloads a JDK and Kotlin through mise)"
+run = "mise x java@21 kotlin@2.3 -- swift test --filter 'KotlinRuntimeTests|KotlinCompileTests'"
+
 [tasks.format]
 description = "Format Swift sources"
 run = "swiftformat ."

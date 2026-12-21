@@ -64,6 +64,43 @@ public struct TypeScriptAccessorOptions: Sendable, Hashable, Codable {
     }
 }
 
+/// Kotlin visibility for generated declarations.
+public enum KotlinAccessLevel: String, Sendable, Hashable, Codable {
+    /// `public` declarations.
+    case `public`
+    /// `internal` declarations.
+    case `internal`
+}
+
+/// Options for one generated Kotlin accessor file.
+public struct KotlinAccessorOptions: Sendable, Hashable, Codable {
+    /// Output file path.
+    public var path: ProjectPath
+    /// The Kotlin `package` of the file, such as `com.example.schema`.
+    public var packageName: String
+    /// Name of the root `object` (default `Schema`).
+    public var namespace: String
+    /// Visibility of every generated declaration except private helpers.
+    public var accessLevel: KotlinAccessLevel
+    /// Non-empty; sorted and unique.
+    public var scopes: [AccessorScope]
+
+    /// Creates Kotlin accessor options.
+    public init(
+        path: ProjectPath,
+        packageName: String,
+        namespace: String = "Schema",
+        accessLevel: KotlinAccessLevel = .public,
+        scopes: [AccessorScope]
+    ) {
+        self.path = path
+        self.packageName = packageName
+        self.namespace = namespace
+        self.accessLevel = accessLevel
+        self.scopes = scopes
+    }
+}
+
 /// A named group of tables that should share a diagram page.
 public struct DiagramGroup: Sendable, Hashable, Codable {
     /// The database whose tables the group lists.

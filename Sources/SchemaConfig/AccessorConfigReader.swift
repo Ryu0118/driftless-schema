@@ -14,7 +14,7 @@ struct ScopeContext {
     var managedRules: [(path: ProjectPath, line: Int?)] = []
 }
 
-/// Reads one `outputs.swift` or `outputs.typescript` entry.
+/// Reads one `outputs.swift`, `outputs.typescript`, or `outputs.kotlin` entry.
 enum AccessorConfigReader {
     /// One parsed entry; `nil` fields were invalid and already reported.
     struct Entry {
@@ -26,6 +26,10 @@ enum AccessorConfigReader {
         var namespace: String?
         /// Swift access level, or `.public` when omitted.
         var accessLevel: SwiftAccessLevel?
+        /// Kotlin visibility, or `.public` when omitted.
+        var kotlinAccessLevel: KotlinAccessLevel?
+        /// Kotlin `package`; required for Kotlin entries.
+        var packageName: String?
         /// Sorted, unique scopes.
         var scopes: [AccessorScope]?
     }
@@ -53,6 +57,23 @@ enum AccessorConfigReader {
         return readCommon(mapping, defaultNamespace: "schema", context: context, reader: &reader)
     }
 
+    /// Reads a Kotlin entry (`path`, `package`, `namespace`, `access`, `include`).
+    static func readKotlin(_ node: Node, context: ScopeContext, reader: inout YAMLReader) -> Entry? {
+        let keys = ["path", "package", "namespace", "access", "include"]
+        guard let mapping = reader.mapping(node, allowed: keys, required: ["path", "package", "include"], what: "kotlin output") else {
+            return nil
+        }
+        var entry = readCommon(mapping, defaultNamespace: "Schema", context: context, reader: &reader)
+        if let packageNode = mapping.value("package") {
+            entry.packageName = readPackageName(packageNode, reader: &reader)
+        }
+        entry.kotlinAccessLevel = .public
+        if let accessNode = mapping.value("access") {
+            entry.kotlinAccessLevel = readKotlinAccessLevel(accessNode, reader: &reader)
+        }
+        return entry
+    }
+
     private static func readCommon(_ mapping: YAMLMapping, defaultNamespace: String, context: ScopeContext, reader: inout YAMLReader) -> Entry {
         var entry = Entry(namespace: defaultNamespace)
         if let pathNode = mapping.value("path") {
@@ -74,6 +95,32 @@ enum AccessorConfigReader {
         }
         guard let level = SwiftAccessLevel(rawValue: raw) else {
             reader.report(.configInvalidValue, "access '\(raw)' must be public, package, or internal", line: reader.line(node))
+            return nil
+        }
+        return level
+    }
+
+    private static func readPackageName(_ node: Node, reader: inout YAMLReader) -> String? {
+        guard let raw = reader.string(node, what: "package") else {
+            return nil
+        }
+        guard KotlinSyntax.isPackageName(raw) else {
+            reader.report(
+                .configInvalidValue,
+                "package '\(raw)' must be identifiers joined by '.', none of them a Kotlin hard keyword",
+                line: reader.line(node)
+            )
+            return nil
+        }
+        return raw
+    }
+
+    private static func readKotlinAccessLevel(_ node: Node, reader: inout YAMLReader) -> KotlinAccessLevel? {
+        guard let raw = reader.string(node, what: "access") else {
+            return nil
+        }
+        guard let level = KotlinAccessLevel(rawValue: raw) else {
+            reader.report(.configInvalidValue, "kotlin access '\(raw)' must be public or internal", line: reader.line(node))
             return nil
         }
         return level

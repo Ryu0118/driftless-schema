@@ -33,6 +33,10 @@ outputs:
     - path: generated/ts/schema.generated.ts
       namespace: schema
       include: [firestore, "sql:main"]
+  kotlin:
+    - path: generated/kotlin/Schema.kt
+      package: com.example.blog
+      include: [firestore, "sql:main"]
   diagrams:
     directory: generated/diagrams
     title: Blog schema
@@ -73,6 +77,12 @@ outputs:
 | `outputs.typescript[].path` | yes | – | Output file. |
 | `outputs.typescript[].namespace` | no | `schema` | Name of the exported `const`. |
 | `outputs.typescript[].include` | yes | – | Same scopes as Swift. |
+| `outputs.kotlin` | no | `[]` | List of [Kotlin accessor](generated-output.md#kotlin-accessors) files. |
+| `outputs.kotlin[].path` | yes | – | Output file. |
+| `outputs.kotlin[].package` | yes | – | The Kotlin `package` of the file: one or more segments joined by `.`, each matching `[A-Za-z_][A-Za-z0-9_]*`, not made of `_` only, and not a Kotlin hard keyword (such as `in` or `object`). |
+| `outputs.kotlin[].namespace` | no | `Schema` | Name of the root `object`. |
+| `outputs.kotlin[].access` | no | `public` | `public` or `internal`. |
+| `outputs.kotlin[].include` | yes | – | Same scopes as Swift. |
 | `outputs.diagrams` | no | none | Enables the HTML diagrams. |
 | `outputs.diagrams.directory` | yes | – | Directory **owned by driftless**: any other file in it is removed by `generate` and reported by `check`. |
 | `outputs.diagrams.title` | no | `Schema` | Title of the index page. |
@@ -94,6 +104,7 @@ outputs:
 | `rulesUnmanagedPaths` without `manageRules: true`, not a list of strings, or an entry that is not a match path | `config-invalid-value` |
 | An output lies inside `diagrams.directory` | `config-invalid-value` |
 | An `include` scope is not `firestore`, `sql:<declared database>`, or `validation`, or `firestore` / `validation` is used without the matching top-level section | `config-invalid-value` |
+| A Kotlin `package` is not a valid package name, or a Kotlin `access` is not `public` or `internal` | `config-invalid-value` |
 | `maxNodesPerPage` is outside `2...40`, or a group name or group database is invalid | `config-invalid-value` |
 | A path is absolute or escapes the project root | `path-outside-project` |
 | A group lists a table that does not exist (checked after derivation) | `diagram-group-unknown-table` |

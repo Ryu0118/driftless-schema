@@ -37,31 +37,6 @@ public struct RulesOptionsConfig: Sendable, Hashable {
     }
 }
 
-/// The `outputs` section; every output is optional.
-public struct OutputsConfig: Sendable, Hashable {
-    /// Canonical model JSON file.
-    public var model: ProjectPath?
-    /// Swift accessor files, in declaration order.
-    public var swift: [SwiftAccessorOptions]
-    /// TypeScript accessor files, in declaration order.
-    public var typeScript: [TypeScriptAccessorOptions]
-    /// Diagram pages.
-    public var diagrams: DiagramOptions?
-
-    /// Creates an outputs section.
-    public init(
-        model: ProjectPath? = nil,
-        swift: [SwiftAccessorOptions] = [],
-        typeScript: [TypeScriptAccessorOptions] = [],
-        diagrams: DiagramOptions? = nil
-    ) {
-        self.model = model
-        self.swift = swift
-        self.typeScript = typeScript
-        self.diagrams = diagrams
-    }
-}
-
 /// Parsed `driftless.yml`. All paths are relative to the directory of that file.
 public struct ProjectConfig: Sendable, Hashable {
     /// The `version` values this parser accepts.

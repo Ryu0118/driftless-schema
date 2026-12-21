@@ -3,7 +3,7 @@ import Testing
 private typealias Combo = RuntimeFixture.Validation.Combo
 private typealias Handle = RuntimeFixture.Validation.Lower
 
-private let orderCases: [RuntimeCase] = [
+let evaluationOrderRuntimeCases: [RuntimeCase] = [
     .ok(Combo.code, " ABC ", as: "ABC"), .ok(Combo.code, "ABCD"), .ok(Combo.code, "ABCDE"), .ok(Combo.code, "\t\u{3000}ABC\u{85}", as: "ABC"),
     .fail(Combo.code, "ab", .tooShort), .fail(Combo.code, "  AB  ", .tooShort), .fail(Combo.code, "   ", .tooShort), .fail(Combo.code, "AB\n", .tooShort),
     .fail(Combo.code, "", .tooShort), .fail(Combo.code, "ABCDEF", .tooLong), .fail(Combo.code, "abcdefg", .tooLong),
@@ -20,7 +20,7 @@ private let orderCases: [RuntimeCase] = [
 struct EvaluationOrderRuntimeTests {
     // kills: length checked after the pattern (a too-long malformed value must report tooLong), the pattern or length applied before
     // normalization, the input returned instead of the normalized value, a failing value reported with the wrong failure
-    @Test(arguments: orderCases)
+    @Test(arguments: evaluationOrderRuntimeCases)
     func normalizeThenLengthThenPattern(_ runtimeCase: RuntimeCase) {
         #expect(RuntimeOutcome(runtimeCase.rule.validate(runtimeCase.value)) == runtimeCase.expected)
     }
@@ -32,7 +32,7 @@ struct EvaluationOrderRuntimeTests {
     }
 
     // kills: validate and normalized disagreeing about the normalized text
-    @Test(arguments: orderCases)
+    @Test(arguments: evaluationOrderRuntimeCases)
     func acceptedValuesEqualTheNormalizedText(_ runtimeCase: RuntimeCase) {
         guard case let .accepted(stored) = runtimeCase.expected else {
             return

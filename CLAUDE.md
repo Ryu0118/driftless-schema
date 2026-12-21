@@ -23,6 +23,7 @@ Tools are pinned in `.mise.toml` (run `mise install` once).
 | --- | --- |
 | `mise run build` | Build all targets. |
 | `mise run test` | Run the tests. |
+| `mise run test-kotlin` | Compile and run the generated Kotlin with `kotlinc` (skipped in `mise run test` when `kotlinc` is not on `PATH`). |
 | `mise run lint` | SwiftFormat check, SwiftLint (strict), AST lint. |
 | `mise run format` | Apply SwiftFormat. |
 | `mise run check` | Lint, build, and test. Run before every commit. |

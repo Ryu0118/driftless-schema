@@ -14,7 +14,7 @@ struct ConstantsCase: Sendable, CustomTestStringConvertible {
     }
 }
 
-private let constantsCases: [ConstantsCase] = [
+let constantsRuntimeCases: [ConstantsCase] = [
     ConstantsCase(rule: RuntimeFixture.Validation.bare, field: "bare", normalize: [], minLength: 1, maxLength: 2, lengthUnit: .grapheme, pattern: nil),
     ConstantsCase(rule: RuntimeFixture.Validation.Norm.trim, field: "norm.trim", normalize: [.trim], minLength: 0, maxLength: 1000, lengthUnit: .codePoint, pattern: nil),
     ConstantsCase(rule: RuntimeFixture.Validation.Norm.trimNewlines, field: "norm.trimNewlines", normalize: [.trimNewlines], minLength: 0, maxLength: 1000, lengthUnit: .codePoint, pattern: nil),
@@ -34,7 +34,7 @@ private let constantsCases: [ConstantsCase] = [
 
 struct ConstantsRuntimeTests {
     // kills: a constant rendered wrongly (min default, absent max as zero, absent unit, pattern text altered by escaping, normalize order)
-    @Test(arguments: constantsCases)
+    @Test(arguments: constantsRuntimeCases)
     func constantsMatchTheRules(_ constants: ConstantsCase) {
         let rule = constants.rule
         #expect(rule.field == constants.field)
