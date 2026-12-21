@@ -121,8 +121,13 @@ public enum ValidationSchemaParser {
     /// reports every problem with a `validation-*` code: unknown or missing keys, bad values,
     /// invalid or conflicting field keys, and patterns outside the portable subset.
     public static func parse(yaml: String, file: ProjectPath) throws(Diagnostics) -> ValidationSchema {
-        _ = (yaml, file)
-        return ValidationSchema(fields: [])
+        var reader = YAMLReader(file: file, codes: .validation)
+        let schema = ValidationSchemaReader.read(yaml, reader: &reader)
+        try reader.throwIfFailed()
+        guard let schema else {
+            throw Diagnostics([DriftlessError(code: .validationInvalidYAML, message: "the rules could not be read", location: SourceLocation(file: file.description))])
+        }
+        return schema
     }
 }
 

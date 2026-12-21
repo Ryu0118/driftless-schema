@@ -18,6 +18,14 @@ struct YAMLErrorCodes {
         invalidValue: .relationsInvalidYAML
     )
 
+    /// `validation.yml`: one code per problem kind.
+    static let validation = YAMLErrorCodes(
+        invalidYAML: .validationInvalidYAML,
+        unknownKey: .validationUnknownKey,
+        missingKey: .validationMissingKey,
+        invalidValue: .validationInvalidValue
+    )
+
     /// Malformed YAML (syntax errors, duplicate keys).
     let invalidYAML: ErrorCode
     /// A key that is not allowed at its position.
